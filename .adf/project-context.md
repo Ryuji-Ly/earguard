@@ -30,14 +30,18 @@ What the app does today (PWA, see `README.md`):
 - History tab: the user's sessions, newest first, with delete (after confirmation).
 - Learn tab: static hearing-protection tips, bundled in the app.
 
-Candidate scope for the native stage (from the README roadmap, not yet analysed or prioritised):
+Scope for the native stage (due 31.12.26), decided by the student:
 
+Must have:
 - Microphone measuring on Android.
 - Measuring in the background (screen off).
 - Notifications: put earplugs in at dangerous levels, take a break when the daily dose is used up.
-- Total dose per day across sessions.
+
+Nice to have, if time allows:
 - Saving sessions offline and syncing later.
-- Nice to have: earplug mode (attenuation), per-device calibration, grouping sessions per festival, haptic warnings.
+- Total dose per day across sessions.
+
+Out of scope for now: earplug mode (attenuation), per-device calibration, grouping sessions per festival, haptic warnings.
 
 ### Domain terms
 
@@ -125,9 +129,13 @@ Data flow: page → store → service → Supabase / device. Components only rec
 - No `.apk` build configured yet (EAS profiles exist without Android build type).
 - Cypress does not exercise native-only behaviour.
 
+## Decisions
+
+- Requirement intake: no Jira or Confluence; requirements come from the course material and the student, written into `.adf/work-items/{id}/`.
+- `.apk` build: EAS cloud build (`eas build -p android --profile preview` with `buildType: apk`). No local Android SDK or Gradle setup needed on the Windows machine. Development builds (`--profile development`) are used for testing native modules on the phone, because Expo Go can't run background audio.
+- Scope for 31.12.26: see Functional context (3 must-haves, 2 nice-to-haves).
+- The web PWA keeps working alongside the native app (same codebase, still deployed from `pwa`). Native-only features need a web fallback or a graceful "not available in the browser" state.
+
 ## Open questions
 
-- Requirement intake: no Jira or Confluence; requirements come from the course material and the student.
-- `.apk` build route: EAS cloud build or local Gradle build?
-- Which candidate features are in scope for 31.12.26?
-- Must the web PWA keep working alongside the native app? (Same codebase; assumed yes until decided.)
+- None at the moment.
