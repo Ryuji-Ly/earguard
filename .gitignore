@@ -6,7 +6,9 @@ cypress/videos/
 cypress/screenshots/
 .DS_Store
 docs
-.claude
+# Claude Code: keep local settings out, but share the ADF agents
+.claude/*
+!.claude/agents/
 .idea
 .expo
 *.pem
