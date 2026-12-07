@@ -1,4 +1,4 @@
-import { RefreshControl, ScrollView, View, StyleSheet } from 'react-native';
+import { KeyboardAvoidingView, RefreshControl, ScrollView, View, StyleSheet } from 'react-native';
 import { colors, spacing } from '@/theme';
 
 type ScreenPadding = 'none' | 'sm' | 'md' | 'lg';
@@ -13,6 +13,14 @@ interface ScreenProps {
   testID?: string;
 }
 
+/**
+ * Base container for every page.
+ *
+ * Scrollable screens are wrapped in a KeyboardAvoidingView (Story_002): Android apps draw
+ * edge-to-edge since the Expo SDK upgrade, so the window no longer shrinks for the keyboard and
+ * it covered the lower form fields. The added padding makes room for the keyboard, and the scroll
+ * view can then bring the focused field into view. On the web this renders as a plain View.
+ */
 export function Screen({ children, padding = 'md', scrollable = true, refreshing = false, onRefresh, testID }: ScreenProps) {
   if (!scrollable) {
     return (
@@ -23,18 +31,23 @@ export function Screen({ children, padding = 'md', scrollable = true, refreshing
   }
 
   return (
-    <ScrollView
-      style={styles.scroll}
-      contentContainerStyle={[styles.content, paddingStyles[padding]]}
-      refreshControl={
-        onRefresh !== undefined ? (
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
-        ) : undefined
-      }
-      testID={testID}
-    >
-      {children}
-    </ScrollView>
+    <KeyboardAvoidingView style={styles.container} behavior="padding">
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, paddingStyles[padding]]}
+        // A tap on a button while the keyboard is open presses the button straight away
+        // instead of only closing the keyboard.
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          onRefresh !== undefined ? (
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />
+          ) : undefined
+        }
+        testID={testID}
+      >
+        {children}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
