@@ -11,5 +11,15 @@ export default function AppLayout() {
   if (isRestoring) return <LoadingScreen message="Loading…" testID="session-loading" />;
   if (!isAuthenticated) return <Redirect href="/login" />;
 
-  return <Tabs tabBar={() => <AppTabBar />} screenOptions={{ headerShown: false }} />;
+  // Since the Expo SDK upgrade (Story_001) a navigator only shows the screens declared here.
+  // details/[id] is the boilerplate's example route; it has no tab of its own but stays reachable.
+  return (
+    <Tabs tabBar={() => <AppTabBar />} screenOptions={{ headerShown: false }}>
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="history" />
+      <Tabs.Screen name="learn" />
+      <Tabs.Screen name="profile" />
+      <Tabs.Screen name="details/[id]" />
+    </Tabs>
+  );
 }

@@ -1,0 +1,75 @@
+<mxfile host="Electron" version="28.2.8">
+  <diagram name="C4 Container - EarGuard" id="c4container">
+    <mxGraphModel dx="1200" dy="800" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1200" pageHeight="820" background="#ffffff" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;b&gt;EarGuard: C4 container diagram&lt;/b&gt;&lt;br&gt;Native stage, after native-microphone" style="text;html=1;align=left;verticalAlign=top;fontSize=14;" vertex="1" parent="1">
+          <geometry x="40" y="20" width="500" height="40" as="geometry" />
+        </mxCell>
+
+        <mxCell id="user" value="&lt;b&gt;Festival visitor&lt;/b&gt;&lt;br&gt;[Person]&lt;br&gt;&lt;br&gt;Measures how loud it is and tracks exposure" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#08427B;fontColor=#ffffff;strokeColor=#073B6F;" vertex="1" parent="1">
+          <geometry x="460" y="70" width="220" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="boundary" value="EarGuard [one Expo codebase]" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;fontStyle=1;" vertex="1" parent="1">
+          <geometry x="60" y="220" width="1080" height="300" as="geometry" />
+        </mxCell>
+
+        <mxCell id="android" value="&lt;b&gt;Android app&lt;/b&gt;&lt;br&gt;[React Native, Expo, .apk]&lt;br&gt;&lt;br&gt;Pages → components → stores → services. microphoneService.ts uses expo-audio (metering)." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1168BD;fontColor=#ffffff;strokeColor=#0B4884;" vertex="1" parent="1">
+          <geometry x="130" y="280" width="300" height="130" as="geometry" />
+        </mxCell>
+
+        <mxCell id="pwa" value="&lt;b&gt;PWA&lt;/b&gt;&lt;br&gt;[React Native Web, static export, Vercel]&lt;br&gt;&lt;br&gt;Same pages, stores and rules. microphoneService.web.ts uses the Web Audio API." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#1168BD;fontColor=#ffffff;strokeColor=#0B4884;" vertex="1" parent="1">
+          <geometry x="710" y="280" width="300" height="130" as="geometry" />
+        </mxCell>
+
+        <mxCell id="shared" value="&lt;b&gt;Shared rules&lt;/b&gt; [src/utils]&lt;br&gt;exposure, dose, soundLevel" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#85BBF0;fontColor=#000000;strokeColor=#5D82A8;" vertex="1" parent="1">
+          <geometry x="470" y="440" width="200" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="supabase" value="&lt;b&gt;Supabase&lt;/b&gt;&lt;br&gt;[External system, EU]&lt;br&gt;&lt;br&gt;Auth + Postgres (measurement_sessions, RLS)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;fontColor=#ffffff;strokeColor=#8A8A8A;" vertex="1" parent="1">
+          <geometry x="460" y="580" width="220" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="androidos" value="&lt;b&gt;Android OS&lt;/b&gt;&lt;br&gt;[External]&lt;br&gt;&lt;br&gt;Microphone, permissions, app settings" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;fontColor=#ffffff;strokeColor=#8A8A8A;" vertex="1" parent="1">
+          <geometry x="130" y="580" width="220" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="browser" value="&lt;b&gt;Browser&lt;/b&gt;&lt;br&gt;[External]&lt;br&gt;&lt;br&gt;getUserMedia, Web Audio" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;fontColor=#ffffff;strokeColor=#8A8A8A;" vertex="1" parent="1">
+          <geometry x="790" y="580" width="220" height="100" as="geometry" />
+        </mxCell>
+
+        <mxCell id="eas" value="&lt;b&gt;EAS Build&lt;/b&gt;&lt;br&gt;[External, build time only]&lt;br&gt;Builds the .apk" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#999999;fontColor=#ffffff;strokeColor=#8A8A8A;dashed=1;" vertex="1" parent="1">
+          <geometry x="130" y="720" width="220" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="e1" value="Uses (phone)" style="endArrow=block;html=1;rounded=0;" edge="1" parent="1" source="user" target="android">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="Uses (browser)" style="endArrow=block;html=1;rounded=0;" edge="1" parent="1" source="user" target="pwa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="Login, sessions [HTTPS]" style="endArrow=block;html=1;rounded=0;" edge="1" parent="1" source="android" target="supabase">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="Login, sessions [HTTPS]" style="endArrow=block;html=1;rounded=0;" edge="1" parent="1" source="pwa" target="supabase">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" value="Mic level (expo-audio)" style="endArrow=block;html=1;rounded=0;" edge="1" parent="1" source="android" target="androidos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="Mic level (Web Audio)" style="endArrow=block;html=1;rounded=0;" edge="1" parent="1" source="pwa" target="browser">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" value="" style="endArrow=block;html=1;rounded=0;dashed=1;" edge="1" parent="1" source="android" target="shared">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" value="" style="endArrow=block;html=1;rounded=0;dashed=1;" edge="1" parent="1" source="pwa" target="shared">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

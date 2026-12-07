@@ -60,14 +60,14 @@ dB values are estimates: phone microphones aren't calibrated. The UI says so.
 
 ### Stack
 
-- Expo SDK 52, React Native 0.76 (new architecture enabled), React Native Web 0.19, TypeScript 5 (strict).
-- Expo Router 4 (file-based routes, typed routes), Zustand 5 for state.
+- Expo SDK 58, React 19, React Native 0.88 (new architecture), React Native Web 0.21, TypeScript 6 (strict). Upgraded from SDK 52 in `android-baseline` (ADR001).
+- Expo Router (file-based routes, typed routes; each tab screen must be declared in its layout), Zustand 5 for state.
 - Supabase (`@supabase/supabase-js` 2): Postgres, Auth, Row Level Security. Session stored with AsyncStorage.
 - Inter font (3 weights) via `@expo-google-fonts/inter`, icons via `@expo/vector-icons` (Ionicons).
-- Cypress 13 (E2E, web), Storybook 10 (primitives).
+- Cypress 16 (E2E, web), Storybook 10 (primitives).
 - Hosting: Vercel (web). CI: GitHub Actions. EAS config present (`eas.json`), not used yet.
 
-Expo packages must be installed with `npx expo install <pkg>` so versions match SDK 52; mismatched versions broke the production web build once.
+Expo packages must be installed with `npx expo install <pkg>` so versions match the installed SDK; mismatched versions broke the production web build once.
 
 ### Structure and layering
 
@@ -134,6 +134,8 @@ Data flow: page → store → service → Supabase / device. Components only rec
 - Requirement intake: no Jira or Confluence; requirements come from the course material and the student, written into `.adf/work-items/{id}/`.
 - `.apk` build: EAS cloud build (`eas build -p android --profile preview` with `buildType: apk`). No local Android SDK or Gradle setup needed on the Windows machine. Development builds (`--profile development`) are used for testing native modules on the phone, because Expo Go can't run background audio.
 - Scope for 31.12.26: see Functional context (3 must-haves, 2 nice-to-haves).
+- Expo SDK: upgrade from 52 to the current SDK before native work (ADR001, `.adf/architecture/`).
+- Work item order: `android-baseline` (app runs on Android from an `.apk`), then `native-microphone`, `background-measuring`, `exposure-notifications`, then the nice-to-haves.
 - The web PWA keeps working alongside the native app (same codebase, still deployed from `pwa`). Native-only features need a web fallback or a graceful "not available in the browser" state.
 
 ## Open questions

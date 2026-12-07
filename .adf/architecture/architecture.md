@@ -1,0 +1,125 @@
+# Architecture: EarGuard
+
+Living document for the native stage. Updated per work item.
+
+| Work item | Status |
+|---|---|
+| `android-baseline` | Architecture done (2026-12-07), ADR001 accepted. First. |
+| `native-microphone` | Architecture proposed (2026-12-07). After `android-baseline`. |
+
+## 1. Baseline (as built for the PWA)
+
+One Expo codebase, two targets: the web build (PWA on Vercel) and the Android app (`.apk` via EAS). Supabase (EU) for auth and sessions.
+
+Layers inside the app, from the outside in:
+
+```text
+app/ (pages: layout only)
+  → src/components/ (UI, props only)
+  → src/state/ (Zustand stores: auth, meter, sessions, tips)
+  → src/services/ (all I/O: Supabase, microphone, device)
+  → src/utils/ (pure rules: exposure, dose, formatting)
+```
+
+- Pages and components never call services. Stores call services; services never import stores.
+- Platform differences live only in services, using file suffixes (`x.web.ts` for the browser, `x.ts` for native). Both files export the same functions and types.
+- Business rules (levels, safe time, dose, Leq) are pure functions in `src/utils/`, shared by both platforms.
+
+Diagram: [c4-container.drawio](c4-container.drawio).
+
+## 2. Technology decisions
+
+| Topic | Decision | ADR |
+|---|---|---|
+| Expo SDK | Upgrade 52 → current (58) in `android-baseline` (accepted) | [ADR001](ADR001-upgrade-expo-sdk.md) |
+| Native microphone | `expo-audio` recorder with metering, polled ~4×/s | [ADR002](ADR002-native-metering-with-expo-audio.md) |
+| `.apk` build | EAS cloud build, `preview` profile with `buildType: apk`; `development` profile for testing on the phone | project context |
+
+## 3. Work item `android-baseline`
+
+Goal: the existing app, unchanged in behaviour, built as an `.apk` and running on the phone.
+
+### Impacted components
+
+| Component | Change |
+|---|---|
+| `package.json` and lock file | Expo SDK 58 and matching versions (`npx expo install expo@latest --fix`). React 19, newer React Native and Expo Router come with it. |
+| `app.json` | `android.package: com.ryujily.earguard`. Check plugins and options that changed between SDK 52 and 58. |
+| `eas.json` | `preview` profile: Android `buildType: apk`. Drop the iOS simulator option (iOS is out of scope). |
+| Source code | Only what the upgrade breaks (typecheck errors, changed APIs). No behaviour changes. |
+| Storybook / Cypress | Keep working; versions only if the upgrade requires it. |
+
+### Steps (order matters, each one ends green)
+
+1. Upgrade the SDK; typecheck, web build and Cypress green. Web deploy still works.
+2. Run the app on the phone in Expo Go (it supports the current SDK, and this work item adds no custom native code): all screens checked by hand.
+3. Android config (`app.json`, `eas.json`), then the first EAS `preview` build; install the `.apk` and repeat the manual check without a laptop.
+
+A development build (`--profile development`) is only needed from `native-microphone` on, when native audio code is added.
+
+### Risks
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| R-001 | The upgrade breaks the web build, tests or Storybook | Step 1 is on its own; CI must be green before step 2 |
+| R-005 | Something works on web but not on Android (fonts, AsyncStorage, URL polyfill, layout) | Manual check of every screen in step 2; fix in services/components, not with platform checks in pages |
+| R-004 | Running out of free EAS build minutes | One `preview` build at the end of the work item |
+
+## 4. Work item `native-microphone`
+
+### Impacted components
+
+| Component | Change |
+|---|---|
+| `app.json` | `expo-audio` config plugin (microphone permission). |
+| `src/services/microphoneService.ts` (native) | Real implementation: permission, recorder with metering, polling, file cleanup. Only file importing `expo-audio`. |
+| `src/services/microphoneService.web.ts` | Uses the shared sound level rule instead of its own copy. Behaviour unchanged. |
+| `src/utils/soundLevel.ts` (new) | Pure: dBFS → estimated dB (+100, clamp 30–130), smoothing. Used by both services. |
+| `src/services/deviceSettingsService.ts` (new) | `openAppSettings()`: wraps `Linking.openSettings()`. |
+| `src/types/Microphone.ts` | `MicrophoneError` gains `'blocked'` (denied, can't ask again). |
+| `src/state/useMeterStore.ts` | No change expected (same service contract). Possibly an `openSettings` action. |
+| `LiveMeterControl` | Message for `'blocked'` + "Open settings" button (testID). |
+
+### Interfaces
+
+The service contract stays as it is, so stores and UI don't depend on the platform:
+
+```ts
+isMicrophoneSupported(): boolean
+startListening(onReading: (db: number) => void): Promise<StartListeningResult>
+// StartListeningResult = { ok: true; session: { stop(): void } } | { ok: false; error: MicrophoneError }
+// MicrophoneError = 'unsupported' | 'denied' | 'blocked' | 'unavailable'
+```
+
+On the web, `'blocked'` is never returned (browsers don't report it reliably); the existing `'denied'` message stays.
+
+### Flow (native)
+
+1. Store calls `startListening`.
+2. Service asks permission (`requestRecordingPermissionsAsync`). Refused → `denied`, or `blocked` when `canAskAgain` is false.
+3. Service prepares a recorder with metering on, starts it, and polls the status every 250 ms.
+4. Each poll: `metering` (dBFS) → shared rule → `onReading(db)`. The store updates the tally as today.
+5. `session.stop()`: stop recorder, stop polling, delete the cache file.
+6. App in background: Android stops delivering audio, no readings arrive; the existing tally counts at most 5 s per reading, so the time away adds at most 5 s (OQ-003: effectively not counted). No extra code.
+
+## 5. Constraints for development
+
+- Install with `npx expo install`. New dependencies (`expo-audio`, possibly `expo-file-system`) are expected; anything else needs a check first.
+- Native code is not testable in Cypress. Pure logic (`soundLevel.ts`) gets unit-level checks; native behaviour gets a written manual test on the phone.
+- Web must stay green: typecheck, web build, 22 Cypress tests.
+- Codebase rules from the project context apply (testIDs, no `null`, no unexplained `as`, services only for I/O).
+
+## 6. Security
+
+- Microphone audio is never stored or sent. The recording file lives in the app cache only while measuring and is deleted on stop.
+- Only `RECORD_AUDIO` is requested now. No foreground-service permissions until `background-measuring`.
+- No new secrets. The Supabase publishable key in the `.apk` is public by design; RLS protects the data.
+
+## 7. Risks and open technical questions
+
+| ID | Risk / question | Mitigation |
+|---|---|---|
+| R-002 | `expo-audio` recorder only creatable through a hook from public API | Spike first in development; fallback documented in ADR002 |
+| R-003 | Metering values differ a lot between phones | Accept as estimate (calibration out of scope); compare with the web meter on the same phone |
+| R-004 | Running out of free EAS build minutes | Rebuild the development build only when native code changes; JS changes reload without a rebuild |
+| Q-001 | Separate work item for upgrading the SDK and getting the app onto Android? | Resolved: yes, `android-baseline`, done first |

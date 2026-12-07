@@ -48,11 +48,20 @@ const config: StorybookConfig = {
     name: '@storybook/react-vite',
     options: {},
   },
-  viteFinal: async (baseConfig) => {
+  viteFinal: async (baseConfig, { configType }) => {
     return mergeConfig(baseConfig, {
+      // React Native code expects the global __DEV__ flag (Metro sets it). Since the Expo SDK
+      // upgrade (Story_001), @expo/vector-icons reads it, so Storybook has to define it too.
+      define: {
+        __DEV__: JSON.stringify(configType === 'DEVELOPMENT'),
+      },
       resolve: {
+        // Prefer the `.web` variant of a file, like Metro does for the web build. Since the Expo SDK
+        // upgrade (Story_001), expo-modules-core needs this to pick its browser implementation.
+        extensions: ['.web.tsx', '.web.ts', '.web.jsx', '.web.js', '.tsx', '.ts', '.jsx', '.js', '.mjs', '.json'],
         alias: {
           'react-native': 'react-native-web',
+          'node:async_hooks': resolve(process.cwd(), '.storybook/stubs/asyncHooks.ts'),
           // Same alias as tsconfig "paths", so components can import from '@/...'.
           '@': resolve(process.cwd(), 'src'),
         },

@@ -42,7 +42,7 @@ EarGuard is aimed at festivals specifically: plain advice instead of just decibe
 
 ## Built with
 
-Expo (SDK 52) / React Native Web, Expo Router, TypeScript, Zustand, Supabase, Cypress. Hosted on Vercel.
+Expo (SDK 58) / React Native Web, Expo Router, TypeScript, Zustand, Supabase, Cypress. Hosted on Vercel.
 
 ## Running it locally
 
