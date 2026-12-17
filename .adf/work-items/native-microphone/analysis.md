@@ -263,7 +263,7 @@ Unchanged.
 - Direction: app asks, OS answers.
 - Trigger: first live measurement, and every start while not granted.
 - Failure behaviour: AF-MIC-001, AF-MIC-002.
-- Reason text (OQ-004): "EarGuard uses the microphone to measure how loud it is around you. Audio is never recorded or stored."
+- Reason text (OQ-004): "EarGuard uses the microphone to measure how loud it is around you. Audio is never recorded or stored." Shown under the start button, because Android's prompt has no reason text (DEC-004).
 
 ### 6.2 Supabase (existing)
 
@@ -321,6 +321,7 @@ Moved to `android-baseline`.
 | DEC-001 | Build route: EAS cloud build, `.apk` via the preview profile. | RESOLVED | From project context. | Student |
 | DEC-002 | Web version keeps working unchanged. | RESOLVED | From project context. | Student |
 | DEC-003 | Split: getting the app running on Android is its own work item `android-baseline`, done first. | RESOLVED | Student, 2026-12-07. | Student |
+| DEC-004 | Android's permission prompt can't show a custom reason (only iOS can). Where does the OQ-004 text go? Recommendation: a short note under "Measure live", on both platforms. | RESOLVED | Note under the start button (recommendation accepted, 2026-12-17). | Student |
 
 ## 10. Traceability
 

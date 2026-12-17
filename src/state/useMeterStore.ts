@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { getDemoReadings } from '@/services/soundService';
 import { startListening } from '@/services/microphoneService';
+import { openAppSettings } from '@/services/deviceSettingsService';
 import { useSessionsStore } from '@/state/useSessionsStore';
 import { addReading, startTally, summariseTally, type ExposureTally } from '@/utils/exposure';
 import type { DemoReading } from '@/types/DemoReading';
@@ -25,6 +26,8 @@ interface MeterState {
   startLive: () => Promise<void>;
   // Stops measuring and saves the session (resolves once the save attempt is done).
   stopLive: () => Promise<void>;
+  // Opens the phone's settings for EarGuard, after the microphone was blocked (Android only).
+  openMicrophoneSettings: () => Promise<void>;
 }
 
 const initialReadings = getDemoReadings();
@@ -81,4 +84,8 @@ export const useMeterStore = create<MeterState>((set, get) => ({
       await useSessionsStore.getState().recordSession(summariseTally(tally));
     }
   },
+
+  // native-microphone Story_002 (AF-MIC-002): the only way back after "don't ask again".
+  // The status stays 'blocked' so the user can press "Try again" after returning.
+  openMicrophoneSettings: () => openAppSettings(),
 }));

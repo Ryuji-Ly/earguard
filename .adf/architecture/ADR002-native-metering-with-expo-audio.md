@@ -1,6 +1,6 @@
 # ADR002: Native sound level from the expo-audio recorder's metering
 
-Status: Proposed (depends on ADR001)
+Status: Accepted (2026-12-17, depends on ADR001)
 
 ## Context
 
@@ -31,3 +31,8 @@ Use the **recorder with metering**, polled about every 250 ms by `src/services/m
 - Deleting the cache file may need `expo-file-system` (a new dependency, to be confirmed in development).
 - Metering values from phone microphones are uncalibrated, as on the web. The +100 offset may give different results per phone; calibration stays out of scope.
 - The same recorder approach is used later with `enableBackgroundRecording` for `background-measuring`.
+
+## Outcome in development (2026-12-17)
+
+- The recorder is created with `new AudioModule.AudioRecorder({})` and prepared with `prepareToRecordAsync(...)`. `AudioModule` is a public export of `expo-audio`; this is what `useAudioRecorder` does internally.
+- The cache file is deleted with `expo-file-system` (`new File(uri).delete()`), added as a dependency.

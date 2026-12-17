@@ -1,17 +1,8 @@
 import type { MicrophoneError, StartListeningResult } from '@/types/Microphone';
+import { estimateDbFromDbfs, READING_INTERVAL_MS, smoothDb } from '@/utils/soundLevel';
 
 // Web version, picked automatically by the bundler on web because of the `.web.ts` suffix.
 // Native builds get microphoneService.ts instead, so these browser APIs never reach native code.
-
-// Phone microphones aren't calibrated: the browser only gives us a level relative to the
-// loudest signal the mic can record (dBFS, always <= 0). Adding a fixed offset turns that into
-// a rough dB SPL estimate. It's an approximation, so the UI labels the value as an estimate.
-const CALIBRATION_OFFSET_DB = 100;
-const MIN_DB = 30;
-const MAX_DB = 130;
-const UPDATE_INTERVAL_MS = 250;
-// 0..1: how much each new measurement counts. Lower = smoother but slower to react.
-const SMOOTHING = 0.3;
 
 export function isMicrophoneSupported(): boolean {
   // getUserMedia only exists on secure pages (HTTPS or localhost).
@@ -53,10 +44,9 @@ export async function startListening(onReading: (db: number) => void): Promise<S
 
   const timer = setInterval(() => {
     analyser.getFloatTimeDomainData(samples);
-    const db = toEstimatedDb(rootMeanSquare(samples));
-    smoothedDb = smoothedDb === undefined ? db : smoothedDb + SMOOTHING * (db - smoothedDb);
+    smoothedDb = smoothDb(smoothedDb, estimateDbFromDbfs(toDbfs(rootMeanSquare(samples))));
     onReading(Math.round(smoothedDb));
-  }, UPDATE_INTERVAL_MS);
+  }, READING_INTERVAL_MS);
 
   return {
     ok: true,
@@ -81,12 +71,10 @@ function rootMeanSquare(samples: Float32Array): number {
   return Math.sqrt(sum / samples.length);
 }
 
-function toEstimatedDb(rms: number): number {
-  if (rms <= 0) {
-    return MIN_DB;
-  }
-  const dbfs = 20 * Math.log10(rms);
-  return Math.min(MAX_DB, Math.max(MIN_DB, dbfs + CALIBRATION_OFFSET_DB));
+// Level relative to the loudest possible signal (dBFS). Silence gives -Infinity,
+// which the shared rule turns into the lowest value on the meter.
+function toDbfs(rms: number): number {
+  return 20 * Math.log10(rms);
 }
 
 function toMicrophoneError(error: unknown): MicrophoneError {

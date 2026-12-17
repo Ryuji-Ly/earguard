@@ -75,6 +75,8 @@ npx eas-cli build -p android --profile preview
 
 The Supabase URL and publishable key come from EAS environment variables (`preview` environment), not from `.env`. When the build is done, EAS shows a link and QR code. Open it on the phone, download the `.apk` and install it (Android asks to allow installing from that source once).
 
+For development on the phone there is a development build (`--profile development`). Install it once, then run `npx expo start --dev-client` (or `npm run tunnel` off the same Wi-Fi) and open the project from the app. Expo Go can't be used anymore, because the microphone needs native code that Expo Go doesn't include.
+
 ## Roadmap
 
 PWA:
@@ -85,7 +87,7 @@ PWA:
 - [x] Installable, deployed on Vercel
 
 Native app:
-- [ ] Microphone on native (expo-audio)
+- [x] Microphone on native (expo-audio)
 - [ ] Measuring in the background
 - [ ] Notifications to put in earplugs or take a break
 - [ ] Total dose per day instead of per session

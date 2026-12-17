@@ -12,7 +12,8 @@ import { SoundLevelGaugeSkeleton } from '@/components/meter/SoundLevelGaugeSkele
 import { SessionSummaryCard } from '@/components/sessions/SessionSummaryCard';
 
 export default function MeterScreen() {
-  const { mode, demoReadings, selectedDemoId, micStatus, liveDb, tally, selectDemo, startLive, stopLive } = useMeterStore();
+  const { mode, demoReadings, selectedDemoId, micStatus, liveDb, tally, selectDemo, startLive, stopLive, openMicrophoneSettings } =
+    useMeterStore();
   const { lastSession, saveStatus, saveError, retrySave } = useSessionsStore();
   const isLive = mode === 'live';
   const selected = demoReadings.find((reading) => reading.id === selectedDemoId);
@@ -47,7 +48,13 @@ export default function MeterScreen() {
         ) : (
           isLive && <SoundLevelGaugeSkeleton />
         )}
-        <LiveMeterControl status={micStatus} tally={tally} onStart={startLive} onStop={stopLive} />
+        <LiveMeterControl
+          status={micStatus}
+          tally={tally}
+          onStart={startLive}
+          onStop={stopLive}
+          onOpenSettings={openMicrophoneSettings}
+        />
         {!isLive && (
           <DemoReadingPicker readings={demoReadings} selectedId={selectedDemoId} onSelect={selectDemo} />
         )}

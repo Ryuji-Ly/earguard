@@ -21,6 +21,7 @@ describe('Live sound meter', () => {
 
   it('measures with the microphone and stops again', () => {
     fakeMicrophone();
+    cy.get('[data-testid="live-privacy-note"]').should('be.visible');
 
     cy.get('[data-testid="live-start-button"]').click();
     cy.get('[data-testid="live-badge"]').should('be.visible');

@@ -1,8 +1,10 @@
 // Why listening could not start. The UI shows a different message (and fallback) for each.
 // - unsupported: this platform/browser has no usable microphone API (or the page isn't HTTPS)
 // - denied: the user (or browser settings) refused microphone permission
+// - blocked: refused on Android and the app may not ask again; only the phone's settings can
+//   turn it back on (native-microphone Story_002). Never returned on the web.
 // - unavailable: permission was fine, but no working microphone was found or it's in use
-export type MicrophoneError = 'unsupported' | 'denied' | 'unavailable';
+export type MicrophoneError = 'unsupported' | 'denied' | 'blocked' | 'unavailable';
 
 // A running measurement. Call stop() to release the microphone.
 export interface MicrophoneSession {

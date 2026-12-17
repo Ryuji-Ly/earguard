@@ -4,8 +4,8 @@ Living document for the native stage. Updated per work item.
 
 | Work item | Status |
 |---|---|
-| `android-baseline` | Architecture done (2026-12-07), ADR001 accepted. First. |
-| `native-microphone` | Architecture proposed (2026-12-07). After `android-baseline`. |
+| `android-baseline` | Done (2026-12-17), ADR001 accepted. |
+| `native-microphone` | ADR002 accepted (2026-12-17). In development. |
 
 ## 1. Baseline (as built for the PWA)
 
@@ -100,7 +100,7 @@ On the web, `'blocked'` is never returned (browsers don't report it reliably); t
 3. Service prepares a recorder with metering on, starts it, and polls the status every 250 ms.
 4. Each poll: `metering` (dBFS) → shared rule → `onReading(db)`. The store updates the tally as today.
 5. `session.stop()`: stop recorder, stop polling, delete the cache file.
-6. App in background: Android stops delivering audio, no readings arrive; the existing tally counts at most 5 s per reading, so the time away adds at most 5 s (OQ-003: effectively not counted). No extra code.
+6. App in background: the service pauses polling and the recorder (AppState listener) and resumes when the app is active again. The existing tally counts at most 5 s per reading, so the time away adds at most 5 s (OQ-003). Pausing is needed because Android keeps JS timers running for a while and hands background apps silence, which would otherwise count as quiet time.
 
 ## 5. Constraints for development
 
