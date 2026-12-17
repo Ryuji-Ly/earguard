@@ -80,3 +80,32 @@ Offline login was not tested on the phone separately; it uses the same error map
 ### Known limits
 
 - At Android's largest font size the layout gets cramped. Not addressed: a few steps above default work fine, which is what the story asks for.
+
+## Story_003: Install EarGuard from an `.apk`
+
+Date: 2026-12-17. Status: done. Checked by the student on their Android phone with the installed `.apk`, no laptop or dev server.
+
+### What changed and why
+
+| File / place | Change | Why |
+|---|---|---|
+| `app.json` | `android.package: com.ryujily.earguard`; `extra.eas.projectId` and `owner` added by `eas init`. | BR-APP-001. The package name identifies the app on the phone and can't change later without it becoming a different app. The project ID links the repo to the EAS project. |
+| `eas.json` | `preview` profile: `android.buildType: apk`, `environment: preview`; iOS simulator option removed; `cli.appVersionSource: local`. | INT-APP-001. EAS builds an `.aab` (Play Store format) by default; an `.apk` can be installed directly. iOS is out of scope. The version stays in `app.json` (1.0.0). |
+| EAS project `@ryujily/earguard` | Environment variables `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_KEY` (plain text) for `preview` and `development`. | `.env` is git-ignored, so the cloud build can't read it. Both values are public (publishable key, protected by RLS); no secret was uploaded. |
+| EAS credentials | Android keystore generated and stored by Expo. | Android only installs signed apps; updates must be signed with the same key. |
+| `README.md` | Section on building and installing the `.apk`. | Story deliverable. |
+
+`eas init` also rewrote `app.json` with LF line endings and a generated `extra.router` block. Both were undone so the diff only contains the additions above.
+
+No app code changed.
+
+### Verification
+
+- EAS build `0a144e90-6d1e-42e9-aefc-e51cfb5fa618`: profile `preview`, version 1.0.0, version code 1, status finished, `.apk` artifact.
+- Installed on the phone from the build link. Login, History and the rest of the Story_002 checklist work without the laptop.
+- Web: typecheck and web build pass (only config files changed).
+
+### Notes
+
+- The `.apk` from this build was built from the working tree, before these changes were committed. The next build will match a commit.
+- Handing the `.apk` to the lecturer (GitHub release) and release notes come with the final delivery (out of scope here).

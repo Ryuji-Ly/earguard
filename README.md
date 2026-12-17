@@ -64,6 +64,17 @@ npm run cypress:run
 
 GitHub Actions runs the typecheck, build and Cypress tests on every push. Vercel deploys the `pwa` branch.
 
+## Android app (.apk)
+
+The `.apk` is built in the cloud with [EAS](https://docs.expo.dev/build/introduction/) (needs an Expo account):
+
+```sh
+npx eas-cli login
+npx eas-cli build -p android --profile preview
+```
+
+The Supabase URL and publishable key come from EAS environment variables (`preview` environment), not from `.env`. When the build is done, EAS shows a link and QR code. Open it on the phone, download the `.apk` and install it (Android asks to allow installing from that source once).
+
 ## Roadmap
 
 PWA:

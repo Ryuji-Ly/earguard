@@ -10,6 +10,7 @@
       "supportsTablet": true
     },
     "android": {
+      "package": "com.ryujily.earguard",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#8B7CFF"
@@ -34,6 +35,12 @@
       "typedRoutes": true
     },
     "icon": "./assets/icon.png",
-    "backgroundColor": "#0E1014"
+    "backgroundColor": "#0E1014",
+    "extra": {
+      "eas": {
+        "projectId": "70114e18-2899-41da-8bb3-8444018c5263"
+      }
+    },
+    "owner": "ryujily"
   }
 }
