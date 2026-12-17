@@ -103,6 +103,8 @@ No app code changed.
 
 - EAS build `0a144e90-6d1e-42e9-aefc-e51cfb5fa618`: profile `preview`, version 1.0.0, version code 1, status finished, `.apk` artifact.
 - Installed on the phone from the build link. Login, History and the rest of the Story_002 checklist work without the laptop.
+- App info on the phone shows version 1.0.0. The phone's App info screen doesn't show package names, so the package was checked in the build metadata (`eas build:view`): `appIdentifier: com.ryujily.earguard`.
+- Uninstall and reinstall: login is required again.
 - Web: typecheck and web build pass (only config files changed).
 
 ### Notes
