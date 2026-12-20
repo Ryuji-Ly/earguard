@@ -15,6 +15,30 @@ const SMOOTHING = 0.3;
 export const READING_INTERVAL_MS = 250;
 
 /**
+ * Average "loudness" of a window of samples (-1..1): the root mean square. 0 for an empty window.
+ * Used by both platforms on raw microphone samples (background-measuring Story_001, ADR003).
+ */
+export function rootMeanSquare(samples: ArrayLike<number>): number {
+  if (samples.length === 0) {
+    return 0;
+  }
+  let sum = 0;
+  for (let index = 0; index < samples.length; index++) {
+    const sample = samples[index] ?? 0;
+    sum += sample * sample;
+  }
+  return Math.sqrt(sum / samples.length);
+}
+
+/**
+ * Converts an RMS value (0..1) to dBFS, the level relative to the loudest possible signal.
+ * Silence gives -Infinity, which `estimateDbFromDbfs` turns into the lowest value on the meter.
+ */
+export function rmsToDbfs(rms: number): number {
+  return 20 * Math.log10(rms);
+}
+
+/**
  * Converts a level in dBFS (-Infinity..0) to the estimated dB value, clamped to 30–130 dB.
  * Silence (-Infinity, or anything below the range) becomes 30 dB.
  */

@@ -5,7 +5,8 @@ Living document for the native stage. Updated per work item.
 | Work item | Status |
 |---|---|
 | `android-baseline` | Done (2026-12-17), ADR001 accepted. |
-| `native-microphone` | ADR002 accepted (2026-12-17). In development. |
+| `native-microphone` | Done (2026-12-17), ADR002 accepted. |
+| `background-measuring` | Done (2026-12-20), ADR003 accepted. |
 
 ## 1. Baseline (as built for the PWA)
 
@@ -33,6 +34,7 @@ Diagram: [c4-container.drawio](c4-container.drawio).
 |---|---|---|
 | Expo SDK | Upgrade 52 → current (58) in `android-baseline` (accepted) | [ADR001](ADR001-upgrade-expo-sdk.md) |
 | Native microphone | `expo-audio` recorder with metering, polled ~4×/s | [ADR002](ADR002-native-metering-with-expo-audio.md) |
+| Background measuring | Levels from the `expo-audio` stream (native events); recorder in background mode holds the foreground service | [ADR003](ADR003-background-levels-from-audio-stream.md) |
 | `.apk` build | EAS cloud build, `preview` profile with `buildType: apk`; `development` profile for testing on the phone | project context |
 
 ## 3. Work item `android-baseline`
@@ -100,26 +102,53 @@ On the web, `'blocked'` is never returned (browsers don't report it reliably); t
 3. Service prepares a recorder with metering on, starts it, and polls the status every 250 ms.
 4. Each poll: `metering` (dBFS) → shared rule → `onReading(db)`. The store updates the tally as today.
 5. `session.stop()`: stop recorder, stop polling, delete the cache file.
-6. App in background: the service pauses polling and the recorder (AppState listener) and resumes when the app is active again. The existing tally counts at most 5 s per reading, so the time away adds at most 5 s (OQ-003). Pausing is needed because Android keeps JS timers running for a while and hands background apps silence, which would otherwise count as quiet time.
+6. App in background: expo-audio pauses the recorder; the service pauses its polling (AppState listener) and resumes it when the app is active again. The tally counts at most 5 s per reading, so the time away adds at most 5 s (OQ-003). Replaced by `background-measuring` (section 5).
 
-## 5. Constraints for development
+## 5. Work item `background-measuring`
+
+### Impacted components
+
+| Component | Change |
+|---|---|
+| `app.json` | `expo-audio` plugin: `enableBackgroundRecording: true` (foreground service type microphone, notification permission). New development build. |
+| `src/utils/soundLevel.ts` | Gains `rootMeanSquare(samples)` (moved from the web service). |
+| `src/services/microphoneService.web.ts` | Uses the shared `rootMeanSquare`. Behaviour unchanged. |
+| `src/services/microphoneService.ts` | Recorder in background mode (`allowsBackgroundRecording`) only for the foreground service; levels from `AudioModule.AudioStream` buffer events; AppState pause removed; notification permission asked at start. |
+| Stores, components, pages | No change (same service contract). |
+
+### Flow (native)
+
+1. Store calls `startListening`. Microphone permission as before; then notification permission (Android 13+, refusal is fine).
+2. Audio mode with `allowsBackgroundRecording: true`; recorder prepared and started: expo-audio starts its foreground service with the "Recording audio" notification.
+3. Audio stream started (16 kHz mono float). For every buffer event: RMS → dBFS → estimated dB; passed to `onReading` at most every 250 ms, smoothed.
+4. Background / screen off: the foreground service keeps the microphone; stream events keep arriving (native events aren't paused like JS timers), so readings keep counting.
+5. `session.stop()`: stream stopped and its listener removed, recorder stopped, released and its file deleted; the notification disappears.
+
+### Risks
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| R-006 | Stream gets silence in the background despite the recorder's service (two capture clients) | Cleared on the phone (2026-12-20): real audio arrives in the background |
+| R-007 | Battery savers of some phone brands stop the service | Check 30 min screen-off on the student's phone (NFR-REL-001); document per-brand settings if needed |
+
+## 6. Constraints for development
 
 - Install with `npx expo install`. New dependencies (`expo-audio`, possibly `expo-file-system`) are expected; anything else needs a check first.
 - Native code is not testable in Cypress. Pure logic (`soundLevel.ts`) gets unit-level checks; native behaviour gets a written manual test on the phone.
 - Web must stay green: typecheck, web build, 22 Cypress tests.
 - Codebase rules from the project context apply (testIDs, no `null`, no unexplained `as`, services only for I/O).
 
-## 6. Security
+## 7. Security
 
 - Microphone audio is never stored or sent. The recording file lives in the app cache only while measuring and is deleted on stop.
-- Only `RECORD_AUDIO` is requested now. No foreground-service permissions until `background-measuring`.
+- `RECORD_AUDIO`; from `background-measuring` also `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` and `POST_NOTIFICATIONS`. The microphone is only used in the background during a measurement the user started, with the ongoing notification.
 - No new secrets. The Supabase publishable key in the `.apk` is public by design; RLS protects the data.
 
-## 7. Risks and open technical questions
+## 8. Risks and open technical questions
 
 | ID | Risk / question | Mitigation |
 |---|---|---|
 | R-002 | `expo-audio` recorder only creatable through a hook from public API | Spike first in development; fallback documented in ADR002 |
-| R-003 | Metering values differ a lot between phones | Accept as estimate (calibration out of scope); compare with the web meter on the same phone |
+| R-003 | Estimated values differ between phones, and the +100 dB offset was only compared at normal levels (2026-12-20: Android, PWA and a meter app very close). Since ADR003 Android uses RMS instead of peak, so it reads lower than in `native-microphone`. Too low means too long a safe time | Compare with the web meter and a reference meter on the same phone; adjust the offset if it is clearly off |
 | R-004 | Running out of free EAS build minutes | Rebuild the development build only when native code changes; JS changes reload without a rebuild |
 | Q-001 | Separate work item for upgrading the SDK and getting the app onto Android? | Resolved: yes, `android-baseline`, done first |

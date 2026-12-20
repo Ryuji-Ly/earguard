@@ -1,19 +1,31 @@
-import { AppState, type AppStateStatus } from 'react-native';
+import { PermissionsAndroid, Platform } from 'react-native';
 import { AudioModule, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
+import type { AudioStreamBuffer } from 'expo-audio';
 import { File } from 'expo-file-system';
 import type { MicrophoneError, StartListeningResult } from '@/types/Microphone';
-import { estimateDbFromDbfs, READING_INTERVAL_MS, smoothDb } from '@/utils/soundLevel';
+import { estimateDbFromDbfs, READING_INTERVAL_MS, rmsToDbfs, smoothDb } from '@/utils/soundLevel';
 
 // Native version (Android). The web version lives in microphoneService.web.ts; both export
 // the same functions, so stores and screens don't know which platform they run on.
-// This is the only file that imports expo-audio (ADR002).
+// This is the only file that imports expo-audio (ADR002, ADR003).
+//
+// Two expo-audio objects work together (ADR003):
+// - the recorder runs in background mode, only to hold Android's foreground service: that keeps
+//   the microphone available with the screen off and shows the "Recording audio" notification;
+// - the audio stream delivers the samples. Its buffers arrive as native events, which keep coming in
+//   the background, unlike JavaScript timers (React Native pauses those when the app is hidden).
 
 // The recorder needs a file to write to. Low quality keeps it small; it is deleted on stop
-// and never uploaded (BR-MIC-005). Metering gives the current level in dBFS, which is all we use.
-// The native recorder takes the Android options flattened into one object (as useAudioRecorder does),
-// and only reads isMeteringEnabled when it is created.
+// and never uploaded (BR-MIC-005, BR-BG-003). The native recorder takes the Android options
+// flattened into one object, as useAudioRecorder does.
 const { android: ANDROID_PRESET, ios: _ios, web: _web, ...COMMON_PRESET } = RecordingPresets.LOW_QUALITY;
-const RECORDING_OPTIONS = { ...COMMON_PRESET, ...ANDROID_PRESET, isMeteringEnabled: true };
+const RECORDING_OPTIONS = { ...COMMON_PRESET, ...ANDROID_PRESET };
+
+// 16 kHz mono is plenty for a loudness level and keeps the data crossing into JavaScript small.
+const STREAM_OPTIONS = { sampleRate: 16000, channels: 1, encoding: 'float32' };
+
+// Android asks for the notification permission from Android 13 (API level 33).
+const NOTIFICATION_PERMISSION_API_LEVEL = 33;
 
 type Recorder = InstanceType<typeof AudioModule.AudioRecorder>;
 
@@ -23,20 +35,27 @@ export function isMicrophoneSupported(): boolean {
 }
 
 /**
- * Starts live measuring (native-microphone Story_001).
+ * Starts live measuring (native-microphone Story_001, background-measuring Story_001/002).
  *
- * Asks for the microphone permission, starts a recorder with metering and reads its level every
- * 250 ms, converted with the same rule as the web (`@/utils/soundLevel`). Calls `onReading` with
- * each smoothed estimate.
+ * Asks for the microphone permission and then the notification permission, starts the recorder
+ * (foreground service) and the audio stream, and calls `onReading` with a smoothed estimate about
+ * 4 times per second, also while the app is in the background.
+ *
+ * Calls `onEnded` when measuring ends without `session.stop()`: the user pressed "Stop" in Android's
+ * notification, or the recorder failed. The caller should then stop the session (Story_003).
  *
  * Fails without holding the microphone: `denied` when the user refuses, `blocked` when Android
- * won't ask again (Story_002), `unavailable` when recording can't start (e.g. mic in use).
+ * won't ask again (native-microphone Story_002), `unavailable` when recording can't start.
  */
-export async function startListening(onReading: (db: number) => void): Promise<StartListeningResult> {
+export async function startListening(
+  onReading: (db: number) => void,
+  onEnded: () => void,
+): Promise<StartListeningResult> {
   const permissionError = await requestPermission();
   if (permissionError !== undefined) {
     return { ok: false, error: permissionError };
   }
+  await requestNotificationPermission();
 
   let recorder: Recorder;
   try {
@@ -45,16 +64,34 @@ export async function startListening(onReading: (db: number) => void): Promise<S
     return { ok: false, error: 'unavailable' };
   }
 
-  const reader = createLevelReader(recorder, onReading);
-  reader.resume();
-  const appStateSubscription = AppState.addEventListener('change', (state) => pauseWhileAway(state, reader));
+  const stream = new AudioModule.AudioStream(STREAM_OPTIONS);
+  const levelWindow = createLevelWindow(onReading);
+  const bufferSubscription = stream.addListener('audioStreamBuffer', (buffer) => levelWindow.add(buffer));
+  try {
+    await stream.start();
+  } catch {
+    bufferSubscription.remove();
+    stream.release();
+    await stopRecorder(recorder);
+    return { ok: false, error: 'unavailable' };
+  }
+
+  // Without the recorder there's no foreground service, and Android gives the stream silence.
+  const endSubscription = recorder.addListener('recordingStatusUpdate', (status) => {
+    if (status.isFinished) {
+      onEnded();
+    }
+  });
 
   return {
     ok: true,
     session: {
       stop: () => {
-        appStateSubscription.remove();
-        reader.pause();
+        // Removed first: stopping the recorder ourselves also sends the "finished" event.
+        endSubscription.remove();
+        bufferSubscription.remove();
+        stream.stop();
+        stream.release();
         void stopRecorder(recorder);
       },
     },
@@ -64,7 +101,7 @@ export async function startListening(onReading: (db: number) => void): Promise<S
 /**
  * Asks Android for the microphone permission. Returns the error to show, or undefined when granted.
  * `canAskAgain: false` means the user chose "don't ask again" (or refused twice): only the settings
- * app can grant it now, so it's reported as `blocked` instead of `denied` (Story_002, AF-MIC-002).
+ * app can grant it now, so it's reported as `blocked` instead of `denied` (native-microphone Story_002).
  */
 async function requestPermission(): Promise<MicrophoneError | undefined> {
   const permission = await requestRecordingPermissionsAsync();
@@ -75,14 +112,28 @@ async function requestPermission(): Promise<MicrophoneError | undefined> {
 }
 
 /**
- * Creates and starts a recorder with metering. Throws when Android can't start recording
- * (e.g. another app or a call is using the microphone), which the caller reports as `unavailable`.
+ * Asks to show notifications (Android 13+), so the "Recording audio" notification is visible while
+ * measuring (background-measuring Story_002, OQ-002). The answer doesn't matter for measuring:
+ * the foreground service runs either way, Android only hides its notification (AF-BG-001).
+ * Android shows the prompt only once; later calls return the stored answer.
+ */
+async function requestNotificationPermission(): Promise<void> {
+  if (Platform.OS !== 'android' || Platform.Version < NOTIFICATION_PERMISSION_API_LEVEL) {
+    return;
+  }
+  await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+}
+
+/**
+ * Creates and starts the recorder in background mode, which starts expo-audio's foreground service.
+ * Must happen while the app is visible (Android rule), which is the case: the user pressed start.
+ * Throws when Android can't start recording (e.g. a call uses the microphone).
  */
 async function startRecorder(): Promise<Recorder> {
-  // playsInSilentMode works around expo-audio on Android: when the app returns from the background it
-  // only resumes paused recorders if the phone isn't on silent/vibrate, unless this is on (Story_003).
-  // EarGuard never plays sound, so it has no other effect.
-  await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
+  // allowsBackgroundRecording: the recorder runs inside the foreground service (ADR003).
+  // playsInSilentMode: works around expo-audio resuming paused recorders only when the phone isn't
+  // on silent/vibrate (native-microphone Story_003). EarGuard never plays sound.
+  await setAudioModeAsync({ allowsRecording: true, allowsBackgroundRecording: true, playsInSilentMode: true });
   // The public API only offers a recorder through a React hook (useAudioRecorder), but device access
   // belongs in services and must outlive the Meter page. The hook itself does exactly this:
   // create the module's recorder class and prepare it (ADR002, consequences).
@@ -97,60 +148,50 @@ async function startRecorder(): Promise<Recorder> {
   return recorder;
 }
 
-interface LevelReader {
-  resume: () => void;
-  pause: () => void;
+interface LevelWindow {
+  add: (buffer: AudioStreamBuffer) => void;
 }
 
 /**
- * Polls the recorder's level every 250 ms and passes the smoothed estimate to `onReading`.
- * Can be paused and resumed (Story_003) without losing the smoothing state.
+ * Collects the samples of the stream's buffers and, every 250 ms, turns them into one reading:
+ * RMS over the whole window → dBFS → estimated dB (shared rule) → smoothed → `onReading`.
+ * Buffers don't line up with 250 ms, so the window adds up sums of squares instead of averaging
+ * per buffer. Uses the buffers' own timestamps, so it works without timers (ADR003).
  */
-function createLevelReader(recorder: Recorder, onReading: (db: number) => void): LevelReader {
-  let timer: ReturnType<typeof setInterval> | undefined;
+function createLevelWindow(onReading: (db: number) => void): LevelWindow {
+  let sumOfSquares = 0;
+  let sampleCount = 0;
+  let windowStart: number | undefined;
   let smoothedDb: number | undefined;
 
-  const readLevel = () => {
-    const { metering } = recorder.getStatus();
-    if (metering === undefined) {
-      return;
-    }
-    smoothedDb = smoothDb(smoothedDb, estimateDbFromDbfs(metering));
-    onReading(Math.round(smoothedDb));
-  };
-
   return {
-    resume: () => {
-      if (timer === undefined) {
-        timer = setInterval(readLevel, READING_INTERVAL_MS);
+    add: (buffer) => {
+      // Float32 encoding: each sample is a number between -1 and 1.
+      const samples = new Float32Array(buffer.data);
+      for (const sample of samples) {
+        sumOfSquares += sample * sample;
       }
-    },
-    pause: () => {
-      clearInterval(timer);
-      timer = undefined;
+      sampleCount += samples.length;
+      const now = Date.now();
+      windowStart ??= now;
+      if (now - windowStart < READING_INTERVAL_MS || sampleCount === 0) {
+        return;
+      }
+      const rms = Math.sqrt(sumOfSquares / sampleCount);
+      smoothedDb = smoothDb(smoothedDb, estimateDbFromDbfs(rmsToDbfs(rms)));
+      onReading(Math.round(smoothedDb));
+      sumOfSquares = 0;
+      sampleCount = 0;
+      windowStart = now;
     },
   };
-}
-
-/**
- * Leaving the app while measuring (native-microphone Story_003, OQ-003): the session stays, but
- * readings pause until the app is back in the foreground. The recorder itself is paused and resumed
- * by expo-audio (no background recording allowed), which also turns off the microphone indicator;
- * pausing it here as well would start it twice and crash. The time away isn't counted because the
- * exposure tally counts at most 5 s per reading.
- */
-function pauseWhileAway(state: AppStateStatus, reader: LevelReader): void {
-  if (state === 'active') {
-    reader.resume();
-  } else if (state === 'background') {
-    reader.pause();
-  }
 }
 
 /**
  * Stops the recorder, frees it and deletes the recording file from the app's cache, so no audio
- * is kept (BR-MIC-004, BR-MIC-005). Errors are ignored on purpose: the user already stopped, and
- * the cache file is the only thing left (Android may clear it later anyway).
+ * is kept (BR-MIC-004, BR-MIC-005). Stopping also ends the foreground service and its notification.
+ * Errors are ignored on purpose: the user already stopped, and the cache file is the only thing
+ * left (Android may clear it later anyway).
  */
 async function stopRecorder(recorder: Recorder): Promise<void> {
   try {

@@ -53,13 +53,18 @@ export const useMeterStore = create<MeterState>((set, get) => ({
     // A new session starts: the summary of the previous one is no longer relevant.
     useSessionsStore.getState().clearLastSession();
 
-    const result = await startListening((db) => {
+    const handleReading = (db: number) => {
       const now = Date.now();
       const { tally, lastReadingAt } = get();
       if (tally === undefined) return;
       const seconds = lastReadingAt === undefined ? 0 : (now - lastReadingAt) / 1000;
       set({ liveDb: db, tally: addReading(tally, db, seconds), lastReadingAt: now });
-    });
+    };
+    // Stopped from Android's notification: same as the stop button, so the session is saved
+    // (background-measuring Story_003).
+    const handleEnded = () => void get().stopLive();
+
+    const result = await startListening(handleReading, handleEnded);
     if (!result.ok) {
       // Fall back to demo mode; micStatus tells the UI which message to show.
       set({ micStatus: result.error, mode: 'demo' });

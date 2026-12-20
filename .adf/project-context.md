@@ -85,7 +85,7 @@ cypress/e2e/      E2E tests
 
 Data flow: page → store → service → Supabase / device. Components only receive props.
 
-- Platform-specific services use file suffixes: `microphoneService.web.ts` (Web Audio API) and `microphoneService.ts` (native, currently a stub that reports `unsupported`). Both export the same functions and types (`StartListeningResult`).
+- Platform-specific services use file suffixes: `microphoneService.web.ts` (Web Audio API) and `microphoneService.ts` (Android, `expo-audio`, also measures in the background, see ADR003). Both export the same functions and types (`StartListeningResult`).
 - Exposure maths are pure functions in `src/utils/exposure.ts` (`startTally`, `addReading`, `summariseTally`).
 - The meter store keeps the running tally; on stop it hands the summary to the sessions store, which saves it through `sessionService`.
 
@@ -124,9 +124,7 @@ Data flow: page → store → service → Supabase / device. Components only rec
 
 ### Known gaps for the native stage
 
-- `app.json` has no `android.package` and no microphone permission configured yet.
-- No native microphone implementation (stub only).
-- No `.apk` build configured yet (EAS profiles exist without Android build type).
+- No notifications yet for dangerous levels or a used-up daily dose (`exposure-notifications`).
 - Cypress does not exercise native-only behaviour.
 
 ## Decisions

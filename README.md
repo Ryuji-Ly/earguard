@@ -88,7 +88,7 @@ PWA:
 
 Native app:
 - [x] Microphone on native (expo-audio)
-- [ ] Measuring in the background
+- [x] Measuring in the background
 - [ ] Notifications to put in earplugs or take a break
 - [ ] Total dose per day instead of per session
 - [ ] Saving sessions offline and syncing later

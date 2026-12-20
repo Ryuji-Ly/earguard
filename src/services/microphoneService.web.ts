@@ -1,5 +1,5 @@
 import type { MicrophoneError, StartListeningResult } from '@/types/Microphone';
-import { estimateDbFromDbfs, READING_INTERVAL_MS, smoothDb } from '@/utils/soundLevel';
+import { estimateDbFromDbfs, READING_INTERVAL_MS, rmsToDbfs, rootMeanSquare, smoothDb } from '@/utils/soundLevel';
 
 // Web version, picked automatically by the bundler on web because of the `.web.ts` suffix.
 // Native builds get microphoneService.ts instead, so these browser APIs never reach native code.
@@ -14,6 +14,7 @@ export function isMicrophoneSupported(): boolean {
   );
 }
 
+// The native version also takes an `onEnded` callback (for Android's notification); browsers have no such button.
 export async function startListening(onReading: (db: number) => void): Promise<StartListeningResult> {
   if (!isMicrophoneSupported()) {
     return { ok: false, error: 'unsupported' };
@@ -44,7 +45,7 @@ export async function startListening(onReading: (db: number) => void): Promise<S
 
   const timer = setInterval(() => {
     analyser.getFloatTimeDomainData(samples);
-    smoothedDb = smoothDb(smoothedDb, estimateDbFromDbfs(toDbfs(rootMeanSquare(samples))));
+    smoothedDb = smoothDb(smoothedDb, estimateDbFromDbfs(rmsToDbfs(rootMeanSquare(samples))));
     onReading(Math.round(smoothedDb));
   }, READING_INTERVAL_MS);
 
@@ -60,21 +61,6 @@ export async function startListening(onReading: (db: number) => void): Promise<S
       },
     },
   };
-}
-
-// Average "loudness" of the samples (-1..1) in this window.
-function rootMeanSquare(samples: Float32Array): number {
-  let sum = 0;
-  for (const sample of samples) {
-    sum += sample * sample;
-  }
-  return Math.sqrt(sum / samples.length);
-}
-
-// Level relative to the loudest possible signal (dBFS). Silence gives -Infinity,
-// which the shared rule turns into the lowest value on the meter.
-function toDbfs(rms: number): number {
-  return 20 * Math.log10(rms);
 }
 
 function toMicrophoneError(error: unknown): MicrophoneError {
