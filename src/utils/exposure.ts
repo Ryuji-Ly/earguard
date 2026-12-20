@@ -75,12 +75,16 @@ export function addReading(tally: ExposureTally, db: number, seconds: number): E
   };
 }
 
+// Energy average (Leq): back from summed energy to dB. 0 when nothing was measured.
+export function averageDb(energySum: number, seconds: number): number {
+  return seconds === 0 ? 0 : 10 * Math.log10(energySum / seconds);
+}
+
 export function summariseTally(tally: ExposureTally): NewMeasurementSession {
-  const averageDb = tally.totalSeconds === 0 ? 0 : 10 * Math.log10(tally.energySum / tally.totalSeconds);
   return {
     startedAt: tally.startedAt,
     durationSeconds: Math.round(tally.totalSeconds),
-    averageDb: Math.round(averageDb * 10) / 10,
+    averageDb: Math.round(averageDb(tally.energySum, tally.totalSeconds) * 10) / 10,
     peakDb: Math.round(tally.peakDb),
     dosePercent: Math.round(tally.doseFraction * 1000) / 10,
   };

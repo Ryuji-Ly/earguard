@@ -2,9 +2,12 @@ import { create } from 'zustand';
 import { getDemoReadings } from '@/services/soundService';
 import { startListening } from '@/services/microphoneService';
 import { openAppSettings } from '@/services/deviceSettingsService';
+import { showExposureNotification } from '@/services/exposureNotificationService';
 import { useSessionsStore } from '@/state/useSessionsStore';
 import { addReading, startTally, summariseTally, type ExposureTally } from '@/utils/exposure';
+import { checkForAlert, startAlertTracker, type AlertTracker } from '@/utils/exposureAlerts';
 import type { DemoReading } from '@/types/DemoReading';
+import type { ExposureAlert } from '@/types/ExposureAlert';
 import type { MicrophoneSession, MicrophoneStatus } from '@/types/Microphone';
 
 export type MeterMode = 'demo' | 'live';
@@ -22,6 +25,11 @@ interface MeterState {
   tally: ExposureTally | undefined;
   // When the previous reading arrived (ms), to know how long each reading lasted.
   lastReadingAt: number | undefined;
+  // Which warnings this measurement already gave (exposure-notifications).
+  alertTracker: AlertTracker;
+  // The warning shown on the Meter tab, until the user dismisses it or the measurement ends.
+  activeAlert: ExposureAlert | undefined;
+  dismissAlert: () => void;
   selectDemo: (id: string) => void;
   startLive: () => Promise<void>;
   // Stops measuring and saves the session (resolves once the save attempt is done).
@@ -41,6 +49,10 @@ export const useMeterStore = create<MeterState>((set, get) => ({
   session: undefined,
   tally: undefined,
   lastReadingAt: undefined,
+  alertTracker: startAlertTracker(),
+  activeAlert: undefined,
+
+  dismissAlert: () => set({ activeAlert: undefined }),
 
   selectDemo: (id) => set({ selectedDemoId: id }),
 
@@ -55,10 +67,21 @@ export const useMeterStore = create<MeterState>((set, get) => ({
 
     const handleReading = (db: number) => {
       const now = Date.now();
-      const { tally, lastReadingAt } = get();
+      const { tally, lastReadingAt, alertTracker, activeAlert } = get();
       if (tally === undefined) return;
       const seconds = lastReadingAt === undefined ? 0 : (now - lastReadingAt) / 1000;
-      set({ liveDb: db, tally: addReading(tally, db, seconds), lastReadingAt: now });
+      const updatedTally = addReading(tally, db, seconds);
+      const { tracker, alert } = checkForAlert(alertTracker, updatedTally);
+      set({
+        liveDb: db,
+        tally: updatedTally,
+        lastReadingAt: now,
+        alertTracker: tracker,
+        activeAlert: alert ?? activeAlert,
+      });
+      if (alert !== undefined) {
+        void showExposureNotification(alert);
+      }
     };
     // Stopped from Android's notification: same as the stop button, so the session is saved
     // (background-measuring Story_003).
@@ -77,13 +100,23 @@ export const useMeterStore = create<MeterState>((set, get) => ({
       liveDb: undefined,
       tally: startTally(new Date()),
       lastReadingAt: Date.now(),
+      alertTracker: startAlertTracker(),
+      activeAlert: undefined,
     });
   },
 
   stopLive: async () => {
     const { session, tally } = get();
     session?.stop();
-    set({ session: undefined, micStatus: 'idle', mode: 'demo', liveDb: undefined, tally: undefined, lastReadingAt: undefined });
+    set({
+      session: undefined,
+      micStatus: 'idle',
+      mode: 'demo',
+      liveDb: undefined,
+      tally: undefined,
+      lastReadingAt: undefined,
+      activeAlert: undefined,
+    });
     if (tally !== undefined) {
       // Hand the finished session to the sessions store, which saves it to Supabase.
       await useSessionsStore.getState().recordSession(summariseTally(tally));

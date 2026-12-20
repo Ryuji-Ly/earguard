@@ -1,6 +1,6 @@
 # Project context: EarGuard
 
-Last updated: 2026-12-06
+Last updated: 2026-12-20
 
 ## Business context
 
@@ -80,7 +80,8 @@ src/types/        shared types (incl. hand-written Supabase Database type)
 src/utils/        pure logic: exposure/dose maths, formatting
 src/theme/        design tokens: colours, spacing, radius, typography
 supabase/         SQL migrations
-cypress/e2e/      E2E tests
+cypress/e2e/      E2E tests (web)
+tests/            Jest tests (rules, Android code)
 ```
 
 Data flow: page → store → service → Supabase / device. Components only receive props.
@@ -114,18 +115,20 @@ Data flow: page → store → service → Supabase / device. Components only rec
 | `npm run web` | Dev server (also regenerates typed routes in `.expo/types`) |
 | `npm run tunnel` | Dev server reachable from a phone (Eduroam blocks LAN) |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Jest: rules and Android code |
 | `npm run build:web` / `npm run serve:web` | Production web build / serve on 127.0.0.1:8081 |
 | `npm run cypress:run` | E2E tests against the served app |
 
-- CI (`.github/workflows/ci.yml`): typecheck, web build, Cypress on every push.
+- CI (`.github/workflows/ci.yml`): typecheck, Jest, web build, Cypress on every push.
 - `keep-supabase-awake.yml`: scheduled login + query every 3 days (free Supabase projects pause after a week).
-- 22 Cypress tests cover all tabs, login, sign-up, live meter (simulated microphone), saving sessions and history. They run on the web build only; there is no unit test runner and no native test setup yet.
+- 23 Cypress tests cover all tabs, login, sign-up, live meter (simulated microphone), saving sessions and history. They run on the web build only. Jest (`npm test`, `tests/`) covers the rules and the Android services, with the device itself replaced (ADR005).
 - Development machine: Windows. Real-device validation on an Android phone.
 
 ### Known gaps for the native stage
 
-- No notifications yet for dangerous levels or a used-up daily dose (`exposure-notifications`).
-- Cypress does not exercise native-only behaviour.
+- `exposure-notifications` is built and tested automatically, but not yet seen on a phone.
+- Live values stay below 100 dB, so the gauge never really reaches "Dangerous" and the dose is too low at very high levels (R-003).
+- No automated test runs on a real Android device.
 
 ## Decisions
 

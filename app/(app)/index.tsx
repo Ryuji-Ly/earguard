@@ -4,6 +4,7 @@ import { Badge } from '@/components/primitives/Badge';
 import { Screen } from '@/components/primitives/Screen';
 import { Stack } from '@/components/primitives/Stack';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { ExposureAlertCard } from '@/components/meter/ExposureAlertCard';
 import { DemoReadingPicker } from '@/components/meter/DemoReadingPicker';
 import { LiveMeterControl } from '@/components/meter/LiveMeterControl';
 import { SafeTimeCard } from '@/components/meter/SafeTimeCard';
@@ -12,8 +13,20 @@ import { SoundLevelGaugeSkeleton } from '@/components/meter/SoundLevelGaugeSkele
 import { SessionSummaryCard } from '@/components/sessions/SessionSummaryCard';
 
 export default function MeterScreen() {
-  const { mode, demoReadings, selectedDemoId, micStatus, liveDb, tally, selectDemo, startLive, stopLive, openMicrophoneSettings } =
-    useMeterStore();
+  const {
+    mode,
+    demoReadings,
+    selectedDemoId,
+    micStatus,
+    liveDb,
+    tally,
+    activeAlert,
+    selectDemo,
+    startLive,
+    stopLive,
+    dismissAlert,
+    openMicrophoneSettings,
+  } = useMeterStore();
   const { lastSession, saveStatus, saveError, retrySave } = useSessionsStore();
   const isLive = mode === 'live';
   const selected = demoReadings.find((reading) => reading.id === selectedDemoId);
@@ -31,6 +44,7 @@ export default function MeterScreen() {
               : <Badge label="Demo" variant="warning" testID="demo-badge" />
           }
         />
+        {activeAlert !== undefined && <ExposureAlertCard alert={activeAlert} onDismiss={dismissAlert} />}
         {!isLive && lastSession !== undefined && saveStatus !== undefined && (
           <SessionSummaryCard
             session={lastSession}

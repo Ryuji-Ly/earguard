@@ -1,5 +1,5 @@
 # CI: on every push and pull request, check that the app typechecks, builds,
-# and passes the Cypress E2E tests against the production web build.
+# passes the Jest tests (rules and Android code) and the Cypress E2E tests against the production web build.
 # Deploying is handled separately by Vercel's GitHub integration.
 name: CI
 
@@ -28,6 +28,9 @@ jobs:
 
       - name: Typecheck
         run: npm run typecheck
+
+      - name: Unit and Android code tests
+        run: npm test
 
       - name: Build web
         run: npm run build:web

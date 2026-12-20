@@ -95,4 +95,23 @@ describe('Live sound meter', () => {
 
     cy.get('[data-testid="session-summary-status"]').should('have.text', 'Too short to save');
   });
+
+  // The fake microphone's tone reads about 97 dB; the warning comes after 30 s of it.
+  it('warns to put earplugs in when it stays loud, until dismissed', () => {
+    fakeMicrophone();
+    cy.clock();
+
+    cy.get('[data-testid="live-start-button"]').click();
+    cy.tick(15000);
+    cy.get('[data-testid="live-session-progress"]').should('be.visible');
+    cy.get('[data-testid="exposure-alert"]').should('not.exist');
+
+    cy.tick(20000);
+    cy.get('[data-testid="exposure-alert-title"]').should('have.text', 'Put your earplugs in');
+    cy.get('[data-testid="exposure-alert-message"]').should('be.visible');
+
+    cy.get('[data-testid="exposure-alert-dismiss"]').click();
+    cy.get('[data-testid="exposure-alert"]').should('not.exist');
+    cy.get('[data-testid="live-badge"]').should('be.visible');
+  });
 });

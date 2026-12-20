@@ -30,6 +30,7 @@ People who go to festivals and concerts, mostly 16–35, who don't really know h
 - Safe listening time per level (NIOSH: 85 dB for 8 hours, halved every +3 dB)
 - Measurements are saved as sessions (duration, average dB, % of daily dose) and shown on the History tab
 - Hearing tips
+- Warnings to put in earplugs or take a break (notifications on Android, a card in the PWA)
 - Login and sign-up with Supabase
 
 ## Competitors
@@ -42,7 +43,7 @@ EarGuard is aimed at festivals specifically: plain advice instead of just decibe
 
 ## Built with
 
-Expo (SDK 58) / React Native Web, Expo Router, TypeScript, Zustand, Supabase, Cypress. Hosted on Vercel.
+Expo (SDK 58) / React Native Web, Expo Router, TypeScript, Zustand, Supabase, Cypress, Jest. Hosted on Vercel.
 
 ## Running it locally
 
@@ -57,12 +58,13 @@ For your own Supabase project: run the SQL in `supabase/migrations/` in the SQL 
 Tests:
 
 ```sh
+npm test              # rules and Android code (Jest)
 npm run build:web
 npm run serve:web     # separate terminal
 npm run cypress:run
 ```
 
-GitHub Actions runs the typecheck, build and Cypress tests on every push. Vercel deploys the `pwa` branch.
+GitHub Actions runs the typecheck, build, Jest and Cypress tests on every push. Vercel deploys the `pwa` branch.
 
 ## Android app (.apk)
 
@@ -89,7 +91,7 @@ PWA:
 Native app:
 - [x] Microphone on native (expo-audio)
 - [x] Measuring in the background
-- [ ] Notifications to put in earplugs or take a break
+- [x] Notifications to put in earplugs or take a break
 - [ ] Total dose per day instead of per session
 - [ ] Saving sessions offline and syncing later
 
