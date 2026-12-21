@@ -102,6 +102,9 @@ describe('Live sound meter', () => {
     cy.clock();
 
     cy.get('[data-testid="live-start-button"]').click();
+    // Let the fake tone reach the analyser in real time first (cy.wait isn't affected by cy.clock).
+    // Fast-forwarding straight away read silence when the computer was busy, so the average stayed low.
+    cy.wait(1000);
     cy.tick(15000);
     cy.get('[data-testid="live-session-progress"]').should('be.visible');
     cy.get('[data-testid="exposure-alert"]').should('not.exist');

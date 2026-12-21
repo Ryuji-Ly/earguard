@@ -5,6 +5,7 @@ import {
   login as loginService,
   logout as logoutService,
   register as registerService,
+  updateDisplayName,
 } from '@/services/authService';
 import type { Credentials } from '@/types/Credentials';
 import type { User } from '@/types/User';
@@ -22,6 +23,8 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  // Saves a new name on the account; throws a message for the user when it fails.
+  updateName: (name: string) => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
@@ -65,5 +68,10 @@ export const useAuthStore = create<AuthState>((set) => ({
       // Clear the local state even if Supabase couldn't be reached.
       set({ user: undefined, isAuthenticated: false });
     }
+  },
+  // settings-profile Story_001: the profile card only changes once the account has the new name.
+  updateName: async (name) => {
+    const user = await updateDisplayName(name);
+    set({ user });
   },
 }));

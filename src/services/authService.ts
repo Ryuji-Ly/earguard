@@ -67,6 +67,22 @@ export async function logout(): Promise<void> {
   await supabase.auth.signOut({ scope: 'local' });
 }
 
+/**
+ * Saves a new display name on the logged-in account (settings-profile Story_001, INT-SET-001).
+ * Stored in user_metadata.name, where sign-up already puts it. The name must already be checked
+ * (checkDisplayName). Throws a message for the user when it can't be saved (AF-SET-002).
+ */
+export async function updateDisplayName(name: string): Promise<User> {
+  const { data, error } = await supabase.auth.updateUser({ data: { name } });
+  if (error !== null) {
+    if (error.status === undefined || error.status === 0) {
+      throw new Error("Can't reach the server. Check your internet connection and try again.");
+    }
+    throw new Error('Could not save your name. Please try again.');
+  }
+  return toUser(data.user);
+}
+
 // Supabase's user object has many fields; the app only needs these.
 function toUser(user: SupabaseUser): User {
   const email = user.email ?? '';

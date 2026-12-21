@@ -4,8 +4,10 @@ import { startListening } from '@/services/microphoneService';
 import { openAppSettings } from '@/services/deviceSettingsService';
 import { showExposureNotification } from '@/services/exposureNotificationService';
 import { useSessionsStore } from '@/state/useSessionsStore';
+import { useSettingsStore } from '@/state/useSettingsStore';
 import { addReading, startTally, summariseTally, type ExposureTally } from '@/utils/exposure';
 import { checkForAlert, startAlertTracker, type AlertTracker } from '@/utils/exposureAlerts';
+import { getNotificationStyle } from '@/utils/warningSettings';
 import type { DemoReading } from '@/types/DemoReading';
 import type { ExposureAlert } from '@/types/ExposureAlert';
 import type { MicrophoneSession, MicrophoneStatus } from '@/types/Microphone';
@@ -80,7 +82,9 @@ export const useMeterStore = create<MeterState>((set, get) => ({
         activeAlert: alert ?? activeAlert,
       });
       if (alert !== undefined) {
-        void showExposureNotification(alert);
+        // The card above always shows; the notification follows the user's settings, read now so a
+        // change applies to the next warning (settings-profile Story_002).
+        void showExposureNotification(alert, getNotificationStyle(useSettingsStore.getState().warnings));
       }
     };
     // Stopped from Android's notification: same as the stop button, so the session is saved

@@ -8,6 +8,7 @@ Living document for the native stage. Updated per work item.
 | `native-microphone` | Done (2026-12-17), ADR002 accepted. |
 | `background-measuring` | Done (2026-12-20), ADR003 accepted. |
 | `exposure-notifications` | Built (2026-12-20), ADR004 and ADR005 accepted. Phone check open. |
+| `settings-profile` | Built (2026-12-20), ADR006 accepted. Phone check open. |
 
 ## 1. Baseline (as built for the PWA)
 
@@ -38,6 +39,7 @@ Diagram: [c4-container.drawio](c4-container.drawio).
 | Background measuring | Levels from the `expo-audio` stream (native events); recorder in background mode holds the foreground service | [ADR003](ADR003-background-levels-from-audio-stream.md) |
 | Warnings | Local notifications with `expo-notifications`, triggered by readings | [ADR004](ADR004-local-notifications-from-readings.md) |
 | Tests for rules and Android code | Jest with `jest-expo/android`, next to Cypress | [ADR005](ADR005-jest-for-native-code.md) |
+| Warning settings | On the device (AsyncStorage); vibration on/off through two notification channels | [ADR006](ADR006-warning-settings-on-device.md) |
 | `.apk` build | EAS cloud build, `preview` profile with `buildType: apk`; `development` profile for testing on the phone | project context |
 
 ## 3. Work item `android-baseline`
@@ -158,20 +160,52 @@ On the web, `'blocked'` is never returned (browsers don't report it reliably); t
 |---|---|---|
 | R-008 | Never checked at real festival levels | Automated tests over the whole chain (ADR005); one look at a phone with loud sound close to the microphone |
 
-## 7. Constraints for development
+## 7. Work item `settings-profile`
+
+### Impacted components
+
+| Component | Change |
+|---|---|
+| `src/utils/displayName.ts` (new) | Pure: `checkDisplayName(text)` trims and checks 1–40 characters (BR-SET-001). |
+| `src/utils/warningSettings.ts` (new) | Pure: defaults, `readWarningSettings(unknown)` (damaged → defaults), `getNotificationStyle(settings)` (BR-SET-003/004). |
+| `src/types/WarningSettings.ts` (new) | `WarningSettings`, `NotificationStyle`. |
+| `src/services/authService.ts` | `updateDisplayName(name)`: Supabase `auth.updateUser` with `data.name`, same error translation as login. |
+| `src/services/settingsService.ts` (new) | `loadWarningSettings()`, `saveWarningSettings()` with AsyncStorage. Only file that knows the storage key. |
+| `src/services/exposureNotificationService.ts` / `.web.ts` | `showExposureNotification(alert, style)` picks the channel; `hasPhoneNotifications()` (true / false on web). |
+| `src/state/useAuthStore.ts` | `updateName(name)`: updates `user` after a successful save. |
+| `src/state/useSettingsStore.ts` (new) | Warning settings in memory, `load`, `setNotifications`, `setVibration`. |
+| `src/state/useMeterStore.ts` | Reads the settings when a warning fires; no notification when the style is `'off'`. The card always shows. |
+| `DisplayNameForm`, `SettingSwitch`, `WarningSettingsCard` (new, `src/components/profile/`) | The form and the switches. Draft text of the name field is local UI state inside the form. |
+| `app/(app)/profile.tsx` | Title "Profile & settings"; composes the card, the form, the warning settings and Log out. |
+| `app/_layout.tsx` | Loads the warning settings once at app start, also before login (they belong to the device). |
+
+### Flow: a warning with the settings
+
+1. A reading arrives; the alert rule (`exposure-notifications`) gives an alert.
+2. The meter store sets the card and asks `getNotificationStyle(current settings)`.
+3. `'off'`: nothing else. `'vibrate'` / `'noVibration'`: the service shows the notification on the matching channel.
+
+### Risks
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| R-009 | Cypress changing the demo account's real name | The name test intercepts the Supabase request and answers it itself (NFR-TEST-002) |
+| R-010 | Settings not loaded yet when the first warning fires | The store starts with the defaults (both on), so a warning is never lost |
+
+## 8. Constraints for development
 
 - Install with `npx expo install`. New dependencies (`expo-audio`, possibly `expo-file-system`) are expected; anything else needs a check first.
 - Native code is not testable in Cypress. Rules and Android services are tested with Jest (ADR005); what Android itself does gets a written manual test on the phone.
 - Web must stay green: typecheck, web build, Jest, Cypress.
 - Codebase rules from the project context apply (testIDs, no `null`, no unexplained `as`, services only for I/O).
 
-## 8. Security
+## 9. Security
 
 - Microphone audio is never stored or sent. The recording file lives in the app cache only while measuring and is deleted on stop.
 - `RECORD_AUDIO`; from `background-measuring` also `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` and `POST_NOTIFICATIONS`. The microphone is only used in the background during a measurement the user started, with the ongoing notification.
 - No new secrets. The Supabase publishable key in the `.apk` is public by design; RLS protects the data.
 
-## 9. Risks and open technical questions
+## 10. Risks and open technical questions
 
 | ID | Risk / question | Mitigation |
 |---|---|---|

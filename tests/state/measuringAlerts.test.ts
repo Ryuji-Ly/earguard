@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, jest } from '@jest/globals';
 import { PermissionsAndroid } from 'react-native';
 import { useMeterStore } from '@/state/useMeterStore';
 import { useSessionsStore } from '@/state/useSessionsStore';
+import { useSettingsStore } from '@/state/useSettingsStore';
 
 // The whole chain as it runs on Android: sound from the microphone → real microphone service → real
 // store and rules → real notification service → expo-notifications. Only the edges are fakes.
@@ -10,7 +11,11 @@ const mockMicrophone = {
   onBuffer: undefined as ((buffer: { data: ArrayBuffer }) => void) | undefined, // set by the fake stream
   onRecorderStatus: undefined as ((status: { isFinished: boolean }) => void) | undefined, // set by the fake recorder
 };
-const mockShow = jest.fn<(request: { identifier: string }) => Promise<string>>();
+interface NotificationRequest {
+  identifier: string;
+  trigger: { channelId: string };
+}
+const mockShow = jest.fn<(request: NotificationRequest) => Promise<string>>();
 
 jest.mock('expo-audio', () => ({
   RecordingPresets: { LOW_QUALITY: { android: {}, ios: {}, web: {} } },
@@ -43,7 +48,7 @@ jest.mock('expo-file-system', () => ({ File: class {} }));
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { HIGH: 6 },
   setNotificationChannelAsync: async () => undefined,
-  scheduleNotificationAsync: (request: { identifier: string }) => mockShow(request),
+  scheduleNotificationAsync: (request: NotificationRequest) => mockShow(request),
 }));
 jest.mock('@/services/sessionService', () => ({
   getSessions: async () => [],
@@ -69,11 +74,13 @@ async function play(db: number, seconds: number): Promise<void> {
 }
 
 const shownNotifications = () => mockShow.mock.calls.map(([request]) => request.identifier);
+const usedChannels = () => mockShow.mock.calls.map(([request]) => request.trigger.channelId);
 
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date('2026-12-20T20:00:00Z') });
   jest.spyOn(PermissionsAndroid, 'request').mockResolvedValue('granted');
   mockShow.mockResolvedValue('id');
+  useSettingsStore.setState({ warnings: { notifications: true, vibration: true } });
 });
 
 afterEach(async () => {
@@ -162,4 +169,45 @@ it('"Stop" in the measuring notification saves the session and ends the warnings
   expect(useMeterStore.getState().micStatus).toBe('idle');
   expect(useSessionsStore.getState().sessions).toHaveLength(1);
   expect(shownNotifications()).toEqual(['earplugs']);
+});
+
+// settings-profile Story_002: the user's warning settings, through the same chain.
+
+it('with default settings the notification vibrates', async () => {
+  await useMeterStore.getState().startLive();
+
+  await play(97, MINUTE);
+
+  expect(usedChannels()).toEqual(['hearing-warnings']);
+});
+
+it('with notifications off there is no notification, but the card is shown', async () => {
+  await useSettingsStore.getState().setNotifications(false);
+  await useMeterStore.getState().startLive();
+
+  await play(97, 32 * MINUTE);
+
+  expect(shownNotifications()).toEqual([]);
+  expect(useMeterStore.getState().activeAlert).toBe('break');
+});
+
+it('with vibration off the notification uses the channel without vibration', async () => {
+  await useSettingsStore.getState().setVibration(false);
+  await useMeterStore.getState().startLive();
+
+  await play(97, MINUTE);
+
+  expect(shownNotifications()).toEqual(['earplugs']);
+  expect(usedChannels()).toEqual(['hearing-warnings-no-vibration']);
+});
+
+it('a setting changed during a measurement applies to the next warning', async () => {
+  await useMeterStore.getState().startLive();
+  await play(97, MINUTE);
+
+  await useSettingsStore.getState().setVibration(false);
+  await play(97, 31 * MINUTE);
+
+  expect(shownNotifications()).toEqual(['earplugs', 'break']);
+  expect(usedChannels()).toEqual(['hearing-warnings', 'hearing-warnings-no-vibration']);
 });

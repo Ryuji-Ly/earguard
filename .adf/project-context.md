@@ -29,6 +29,7 @@ What the app does today (PWA, see `README.md`):
 - Exposure tracking: a live measurement becomes a session (start, duration, average dB, peak dB, % of daily dose), saved to the user's account when measuring stops. Sessions under 10 s are not saved.
 - History tab: the user's sessions, newest first, with delete (after confirmation).
 - Learn tab: static hearing-protection tips, bundled in the app.
+- Profile & settings tab: change the display name (saved on the account), warning switches for phone notifications and vibration (saved on the device, Android only), log out.
 
 Scope for the native stage (due 31.12.26), decided by the student:
 
@@ -40,6 +41,8 @@ Must have:
 Nice to have, if time allows:
 - Saving sessions offline and syncing later.
 - Total dose per day across sessions.
+
+Also required by the final assignment: a settings screen to change settings and profile (`settings-profile`).
 
 Out of scope for now: earplug mode (attenuation), per-device calibration, grouping sessions per festival, haptic warnings.
 
@@ -121,12 +124,12 @@ Data flow: page → store → service → Supabase / device. Components only rec
 
 - CI (`.github/workflows/ci.yml`): typecheck, Jest, web build, Cypress on every push.
 - `keep-supabase-awake.yml`: scheduled login + query every 3 days (free Supabase projects pause after a week).
-- 23 Cypress tests cover all tabs, login, sign-up, live meter (simulated microphone), saving sessions and history. They run on the web build only. Jest (`npm test`, `tests/`) covers the rules and the Android services, with the device itself replaced (ADR005).
+- 28 Cypress tests cover all tabs, login, sign-up, live meter (simulated microphone), saving sessions, history and profile & settings (Supabase requests that change data are answered by the tests). They run on the web build only. Jest (`npm test`, `tests/`) covers the rules and the Android services, with the device itself replaced (ADR005).
 - Development machine: Windows. Real-device validation on an Android phone.
 
 ### Known gaps for the native stage
 
-- `exposure-notifications` is built and tested automatically, but not yet seen on a phone.
+- `exposure-notifications` and the warning switches of `settings-profile` are built and tested automatically, but not yet seen on a phone.
 - Live values stay below 100 dB, so the gauge never really reaches "Dangerous" and the dose is too low at very high levels (R-003).
 - No automated test runs on a real Android device.
 
@@ -136,7 +139,7 @@ Data flow: page → store → service → Supabase / device. Components only rec
 - `.apk` build: EAS cloud build (`eas build -p android --profile preview` with `buildType: apk`). No local Android SDK or Gradle setup needed on the Windows machine. Development builds (`--profile development`) are used for testing native modules on the phone, because Expo Go can't run background audio.
 - Scope for 31.12.26: see Functional context (3 must-haves, 2 nice-to-haves).
 - Expo SDK: upgrade from 52 to the current SDK before native work (ADR001, `.adf/architecture/`).
-- Work item order: `android-baseline` (app runs on Android from an `.apk`), then `native-microphone`, `background-measuring`, `exposure-notifications`, then the nice-to-haves.
+- Work item order: `android-baseline` (app runs on Android from an `.apk`), then `native-microphone`, `background-measuring`, `exposure-notifications`, `settings-profile`, then the nice-to-haves. README update (native feature and how to test it) after all work items.
 - The web PWA keeps working alongside the native app (same codebase, still deployed from `pwa`). Native-only features need a web fallback or a graceful "not available in the browser" state.
 
 ## Open questions
