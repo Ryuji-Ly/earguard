@@ -7,9 +7,10 @@ import { ScreenHeader } from '@/components/ScreenHeader';
 import { SessionList } from '@/components/sessions/SessionList';
 
 export default function HistoryScreen() {
-  const { sessions, status, errorMessage, deletingId, deleteError, loadSessions, removeSession } = useSessionsStore();
+  const { sessions, pendingSessions, status, errorMessage, deletingId, deleteError, loadSessions, removeSession } =
+    useSessionsStore();
 
-  // Loaded once and cached in the store; pull down to fetch again.
+  // Loaded once and cached in the store; pull down to fetch again. Both also upload waiting sessions.
   useEffect(() => {
     void loadSessions();
   }, [loadSessions]);
@@ -25,6 +26,7 @@ export default function HistoryScreen() {
         <ScreenHeader title="History" subtitle="Your measured sessions, newest first." />
         <SessionList
           sessions={sessions}
+          pendingSessions={pendingSessions}
           status={status}
           errorMessage={errorMessage}
           deletingId={deletingId}

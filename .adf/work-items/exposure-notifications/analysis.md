@@ -133,7 +133,7 @@ Web build and Cypress suite stay green.
 | ID | Question | Status | Decision | Owner |
 | --- | --- | --- | --- | --- |
 | OQ-001 | How often to warn? | RESOLVED | At once, then at most hourly while it stays loud (BR-NTF-003). | Student (at least once), repeats as recommended |
-| OQ-002 | What is the daily dose? | RESOLVED | Dose of the current measurement. | Student |
+| OQ-002 | What is the daily dose? | RESOLVED | Dose of the current measurement. Changed by `daily-dose` (2026-12-21): total of the last 24 hours. | Student |
 | OQ-003 | Threshold for the earplug warning, as 100 dB can't be reached? | RESOLVED | 94 dB over 30 s. | Recommended option |
 | OQ-004 | Change the `dangerous` limit or the offset, so the gauge can show "Dangerous" live? | OPEN, not in this work item | Needs a comparison with a reference meter at 90 dB and up. | Student |
 | OQ-005 | What does the PWA do? | RESOLVED | Card only. | Recommended option |

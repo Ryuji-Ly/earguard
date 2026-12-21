@@ -1,11 +1,19 @@
+import { useEffect } from 'react';
 import { Redirect, Tabs } from 'expo-router';
 import { useAuthStore } from '@/state/useAuthStore';
+import { useSessionsStore } from '@/state/useSessionsStore';
 import { AppTabBar } from '@/components/AppTabBar';
 import { LoadingScreen } from '@/components/LoadingScreen';
 
 export default function AppLayout() {
   const isRestoring = useAuthStore((state) => state.isRestoring);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const uploadPending = useSessionsStore((state) => state.uploadPending);
+
+  // At app start and after login: upload sessions that were kept on the phone (offline-sessions Story_002).
+  useEffect(() => {
+    if (isAuthenticated) void uploadPending();
+  }, [isAuthenticated, uploadPending]);
 
   // Wait for the saved-session check, otherwise a logged-in user would flash to /login.
   if (isRestoring) return <LoadingScreen message="Loading…" testID="session-loading" />;

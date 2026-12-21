@@ -16,13 +16,18 @@ interface GivenAlert {
 
 // Plays stretches of constant sound as readings (4 per second, like the app) and lists the alerts.
 function alertsFor(...stretches: Stretch[]): GivenAlert[] {
+  return alertsWithEarlierDose(0, ...stretches);
+}
+
+// Same, with dose already used by earlier sessions of the last 24 hours (daily-dose Story_002).
+function alertsWithEarlierDose(earlierDosePercent: number, ...stretches: Stretch[]): GivenAlert[] {
   let tally = startTally(new Date(0));
   let tracker = startAlertTracker();
   const given: GivenAlert[] = [];
   for (const { db, seconds } of stretches) {
     for (let reading = 0; reading < seconds * 4; reading++) {
       tally = addReading(tally, db, 0.25);
-      const check = checkForAlert(tracker, tally);
+      const check = checkForAlert(tracker, tally, earlierDosePercent);
       tracker = check.tracker;
       if (check.alert !== undefined) {
         given.push({ alert: check.alert, at: Math.round(tally.totalSeconds) });
@@ -123,16 +128,44 @@ describe('both warnings together', () => {
   it('gives one at a time, the break reminder first', () => {
     const loudBlock = { ...startTally(new Date(0)), totalSeconds: 30, energySum: 30 * Math.pow(10, 9.7), doseFraction: 1 };
 
-    const first = checkForAlert(startAlertTracker(), loudBlock);
+    const first = checkForAlert(startAlertTracker(), loudBlock, 0);
 
     expect(first.alert).toBe('break');
+  });
+});
+
+describe('break reminder on the total of the last 24 hours (daily-dose Story_002)', () => {
+  it('comes once earlier sessions and this one reach 100% together', () => {
+    // 90% earlier; at 97 dB the last 10% takes 3 minutes.
+    const alerts = alertsWithEarlierDose(90, { db: 97, seconds: 5 * MINUTE });
+
+    expect(alerts.map(({ alert }) => alert)).toEqual(['earplugs', 'break']);
+    expect(alerts[1]?.at).toBe(3 * MINUTE + 30);
+  });
+
+  it('does not come while the total stays under 100%', () => {
+    const alerts = alertsWithEarlierDose(80, { db: 97, seconds: 5 * MINUTE });
+
+    expect(alerts.map(({ alert }) => alert)).toEqual(['earplugs']);
+  });
+
+  it('comes at the first check when the dose was already used up and it is loud', () => {
+    const alerts = alertsWithEarlierDose(120, { db: 90, seconds: MINUTE });
+
+    expect(alerts).toEqual([{ alert: 'break', at: 30 }]);
+  });
+
+  it('does not come when the dose was used up but this measurement adds none (quiet)', () => {
+    const alerts = alertsWithEarlierDose(120, { db: 75, seconds: 10 * MINUTE });
+
+    expect(alerts).toEqual([]);
   });
 });
 
 it('does not change the tracker it was given', () => {
   const tracker = startAlertTracker();
 
-  checkForAlert(tracker, { ...startTally(new Date(0)), totalSeconds: 30, energySum: 30 * Math.pow(10, 9.7) });
+  checkForAlert(tracker, { ...startTally(new Date(0)), totalSeconds: 30, energySum: 30 * Math.pow(10, 9.7) }, 0);
 
   expect(tracker).toEqual(startAlertTracker());
 });

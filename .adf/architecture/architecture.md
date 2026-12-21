@@ -9,6 +9,8 @@ Living document for the native stage. Updated per work item.
 | `background-measuring` | Done (2026-12-20), ADR003 accepted. |
 | `exposure-notifications` | Built (2026-12-20), ADR004 and ADR005 accepted. Phone check open. |
 | `settings-profile` | Built (2026-12-20), ADR006 accepted. Phone check open. |
+| `offline-sessions` | Built (2026-12-21), ADR007 accepted. Phone check open. |
+| `daily-dose` | Built (2026-12-21), no new ADR. Phone check open. |
 
 ## 1. Baseline (as built for the PWA)
 
@@ -40,6 +42,7 @@ Diagram: [c4-container.drawio](c4-container.drawio).
 | Warnings | Local notifications with `expo-notifications`, triggered by readings | [ADR004](ADR004-local-notifications-from-readings.md) |
 | Tests for rules and Android code | Jest with `jest-expo/android`, next to Cypress | [ADR005](ADR005-jest-for-native-code.md) |
 | Warning settings | On the device (AsyncStorage); vibration on/off through two notification channels | [ADR006](ADR006-warning-settings-on-device.md) |
+| Saving without a connection | Waiting list per user on the phone first, then upload with an id made on the phone | [ADR007](ADR007-sessions-saved-on-phone-first.md) |
 | `.apk` build | EAS cloud build, `preview` profile with `buildType: apk`; `development` profile for testing on the phone | project context |
 
 ## 3. Work item `android-baseline`
@@ -192,20 +195,70 @@ On the web, `'blocked'` is never returned (browsers don't report it reliably); t
 | R-009 | Cypress changing the demo account's real name | The name test intercepts the Supabase request and answers it itself (NFR-TEST-002) |
 | R-010 | Settings not loaded yet when the first warning fires | The store starts with the defaults (both on), so a warning is never lost |
 
-## 8. Constraints for development
+## 8. Work item `offline-sessions`
+
+### Impacted components
+
+| Component | Change |
+|---|---|
+| `src/utils/pendingSessions.ts` (new) | Pure: `readPendingSessions(unknown)` (keeps only valid sessions), `buildHistory(uploaded, waiting)` (one list, newest first, each marked waiting or not). |
+| `src/services/pendingSessionService.ts` (new) | `loadPendingSessions(userId)`, `savePendingSessions(userId, sessions)` with AsyncStorage; never throw. |
+| `src/services/sessionService.ts` | `newSessionId()` (`uuid.v4()` from `expo`); `saveSession(session)` sends the id, "already exists" (23505) counts as saved. |
+| `src/state/useSessionsStore.ts` | `pendingSessions`; `recordSession` puts the session on the waiting list, then `uploadPending()`; `loadSessions` also uploads; `removeSession` handles waiting sessions locally. Save status `waiting` replaces `error`. |
+| `app/(app)/_layout.tsx` | Starts `uploadPending()` once the user is logged in (app start, login). |
+| `SessionSummaryCard`, `SessionList`, `SessionCard`, `app/(app)/history.tsx` | "Saved on this phone" + "Upload now"; "Waiting to upload" tag; waiting sessions shown when the history can't load. |
+
+### Flow
+
+1. Measuring stops → summary → id from `newSessionId()` → added to the waiting list (memory and phone storage).
+2. `uploadPending()`: oldest first, `saveSession` each; success → off the waiting list, into the history; failure → stop, keep the rest.
+3. Meter card: the session is in the history → "Session saved"; still waiting → "Saved on this phone".
+
+### Risks
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| R-011 | Two uploads at the same moment (History tab and after a measurement) | One upload at a time (flag in the store); a duplicate would be refused by Postgres anyway (23505) |
+| R-012 | Waiting sessions uploaded under the wrong account | Stored per user id; the store only reads the logged-in user's list (BR-OFF-002) |
+
+## 9. Work item `daily-dose`
+
+No new ADR: the total is a sum over sessions the app already has in memory, so no new storage, query or dependency.
+
+### Impacted components
+
+| Component | Change |
+|---|---|
+| `src/utils/dailyDose.ts` (new) | Pure: `doseInLast24Hours(sessions, now)` (BR-DAY-001..003). `now` is passed in, so tests don't depend on the clock. |
+| `src/utils/exposureAlerts.ts` | `checkForAlert(tracker, tally, earlierDosePercent)`: the break condition uses earlier + this measurement (BR-NTF-002 changed). |
+| `src/state/useMeterStore.ts` | On each reading, works out the earlier dose from the sessions store (uploaded + waiting) and passes it to the rule. |
+| `DailyDoseCard` (new, `src/components/meter/`) | "Last 24 hours": total, bar, advice in words, offline note. |
+| `app/(app)/index.tsx` | Shows the card; loads the history once (cached, as on the History tab). |
+
+### Why not in Supabase (a SQL sum)
+
+It would need a connection, and sessions waiting on the phone would be missing. The newest 50 sessions are already loaded and cover 24 hours by far.
+
+### Risks
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| R-013 | History not loaded yet when measuring starts | The total is worked out again on every reading, so sessions that load later are counted from then on |
+
+## 10. Constraints for development
 
 - Install with `npx expo install`. New dependencies (`expo-audio`, possibly `expo-file-system`) are expected; anything else needs a check first.
 - Native code is not testable in Cypress. Rules and Android services are tested with Jest (ADR005); what Android itself does gets a written manual test on the phone.
 - Web must stay green: typecheck, web build, Jest, Cypress.
 - Codebase rules from the project context apply (testIDs, no `null`, no unexplained `as`, services only for I/O).
 
-## 9. Security
+## 11. Security
 
 - Microphone audio is never stored or sent. The recording file lives in the app cache only while measuring and is deleted on stop.
 - `RECORD_AUDIO`; from `background-measuring` also `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MICROPHONE` and `POST_NOTIFICATIONS`. The microphone is only used in the background during a measurement the user started, with the ongoing notification.
 - No new secrets. The Supabase publishable key in the `.apk` is public by design; RLS protects the data.
 
-## 10. Risks and open technical questions
+## 12. Risks and open technical questions
 
 | ID | Risk / question | Mitigation |
 |---|---|---|

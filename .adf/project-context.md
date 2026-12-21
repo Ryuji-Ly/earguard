@@ -26,9 +26,10 @@ What the app does today (PWA, see `README.md`):
 - Login and sign-up (email + password, no email verification), session remembered across restarts.
 - Live sound meter from the microphone, updated about 4× per second, with a demo mode (fixed festival spots) as fallback when the microphone is unavailable.
 - Sound level classification with plain-language advice and the safe listening time for the current level.
-- Exposure tracking: a live measurement becomes a session (start, duration, average dB, peak dB, % of daily dose), saved to the user's account when measuring stops. Sessions under 10 s are not saved.
+- Exposure tracking: a live measurement becomes a session (start, duration, average dB, peak dB, % of daily dose), saved to the user's account when measuring stops. Sessions under 10 s are not saved. Without a connection the session waits on the phone and uploads later (`offline-sessions`, ADR007).
 - History tab: the user's sessions, newest first, with delete (after confirmation).
 - Learn tab: static hearing-protection tips, bundled in the app.
+- Daily dose: the Meter tab shows the total of the last 24 hours (earlier sessions + running measurement); the break reminder uses it (`daily-dose`).
 - Profile & settings tab: change the display name (saved on the account), warning switches for phone notifications and vibration (saved on the device, Android only), log out.
 
 Scope for the native stage (due 31.12.26), decided by the student:
@@ -124,7 +125,7 @@ Data flow: page → store → service → Supabase / device. Components only rec
 
 - CI (`.github/workflows/ci.yml`): typecheck, Jest, web build, Cypress on every push.
 - `keep-supabase-awake.yml`: scheduled login + query every 3 days (free Supabase projects pause after a week).
-- 28 Cypress tests cover all tabs, login, sign-up, live meter (simulated microphone), saving sessions, history and profile & settings (Supabase requests that change data are answered by the tests). They run on the web build only. Jest (`npm test`, `tests/`) covers the rules and the Android services, with the device itself replaced (ADR005).
+- 33 Cypress tests cover all tabs, login, sign-up, live meter (simulated microphone), saving sessions, history and profile & settings (Supabase requests that change data are answered by the tests). They run on the web build only. Jest (`npm test`, `tests/`) covers the rules and the Android services, with the device itself replaced (ADR005).
 - Development machine: Windows. Real-device validation on an Android phone.
 
 ### Known gaps for the native stage

@@ -5,6 +5,7 @@ import { openAppSettings } from '@/services/deviceSettingsService';
 import { showExposureNotification } from '@/services/exposureNotificationService';
 import { useSessionsStore } from '@/state/useSessionsStore';
 import { useSettingsStore } from '@/state/useSettingsStore';
+import { doseInLast24Hours } from '@/utils/dailyDose';
 import { addReading, startTally, summariseTally, type ExposureTally } from '@/utils/exposure';
 import { checkForAlert, startAlertTracker, type AlertTracker } from '@/utils/exposureAlerts';
 import { getNotificationStyle } from '@/utils/warningSettings';
@@ -73,7 +74,11 @@ export const useMeterStore = create<MeterState>((set, get) => ({
       if (tally === undefined) return;
       const seconds = lastReadingAt === undefined ? 0 : (now - lastReadingAt) / 1000;
       const updatedTally = addReading(tally, db, seconds);
-      const { tracker, alert } = checkForAlert(alertTracker, updatedTally);
+      // Earlier sessions of the last 24 hours, uploaded or waiting on the phone. Worked out on every
+      // reading, so sessions that finish loading during the measurement still count (daily-dose R-013).
+      const { sessions, pendingSessions } = useSessionsStore.getState();
+      const earlierDose = doseInLast24Hours([...sessions, ...pendingSessions], new Date(now));
+      const { tracker, alert } = checkForAlert(alertTracker, updatedTally, earlierDose);
       set({
         liveDb: db,
         tally: updatedTally,

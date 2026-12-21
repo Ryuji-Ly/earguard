@@ -50,10 +50,13 @@ jest.mock('expo-notifications', () => ({
   setNotificationChannelAsync: async () => undefined,
   scheduleNotificationAsync: (request: NotificationRequest) => mockShow(request),
 }));
+// Supabase isn't reached here (sessions are faked below), but the stores load its client.
+jest.mock('@/services/supabase', () => ({ supabase: {} }));
 jest.mock('@/services/sessionService', () => ({
   getSessions: async () => [],
   deleteSession: async () => undefined,
-  saveSession: async (session: object) => ({ id: 'saved', ...session }),
+  newSessionId: () => 'session-id',
+  saveSession: async () => undefined,
 }));
 
 const MINUTE = 60;
@@ -210,4 +213,52 @@ it('a setting changed during a measurement applies to the next warning', async (
 
   expect(shownNotifications()).toEqual(['earplugs', 'break']);
   expect(usedChannels()).toEqual(['hearing-warnings', 'hearing-warnings-no-vibration']);
+});
+
+// daily-dose Story_002: earlier sessions of the last 24 hours count for the break reminder.
+
+const earlierSession = (hoursAgo: number, dosePercent: number) => ({
+  id: `earlier-${hoursAgo}`,
+  startedAt: new Date(Date.now() - hoursAgo * 60 * 60 * 1000).toISOString(),
+  durationSeconds: 3600,
+  averageDb: 95,
+  peakDb: 104,
+  dosePercent,
+});
+
+it('with 90% used earlier today, a few loud minutes give the break notification', async () => {
+  useSessionsStore.setState({ sessions: [earlierSession(2, 90)] });
+  await useMeterStore.getState().startLive();
+
+  await play(97, 4 * MINUTE);
+
+  expect(shownNotifications()).toEqual(['earplugs', 'break']);
+});
+
+it('a session from more than 24 hours ago does not count', async () => {
+  useSessionsStore.setState({ sessions: [earlierSession(25, 90)] });
+  await useMeterStore.getState().startLive();
+
+  await play(97, 4 * MINUTE);
+
+  expect(shownNotifications()).toEqual(['earplugs']);
+});
+
+it('sessions waiting on the phone count too', async () => {
+  useSessionsStore.setState({ pendingSessions: [earlierSession(1, 90)] });
+  await useMeterStore.getState().startLive();
+
+  await play(97, 4 * MINUTE);
+
+  expect(shownNotifications()).toEqual(['earplugs', 'break']);
+});
+
+it('sessions that load during the measurement count from then on', async () => {
+  await useMeterStore.getState().startLive();
+  await play(97, MINUTE);
+
+  useSessionsStore.setState({ sessions: [earlierSession(2, 95)] });
+  await play(97, 3 * MINUTE);
+
+  expect(shownNotifications()).toEqual(['earplugs', 'break']);
 });

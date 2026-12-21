@@ -63,8 +63,11 @@ export function startAlertTracker(): AlertTracker {
  * Call with the updated tally after every reading. Decides once per 30 seconds of measuring and
  * returns at most one alert; the break reminder goes first (BR-NTF-004).
  * Returns a new tracker to pass in next time (Story_001, Story_002).
+ *
+ * `earlierDosePercent` is what earlier sessions of the last 24 hours used: the break reminder looks at
+ * the total, but only while this measurement still adds dose (daily-dose Story_002, BR-NTF-002 changed).
  */
-export function checkForAlert(tracker: AlertTracker, tally: ExposureTally): AlertCheck {
+export function checkForAlert(tracker: AlertTracker, tally: ExposureTally, earlierDosePercent: number): AlertCheck {
   const blockSeconds = tally.totalSeconds - tracker.blockStart.totalSeconds;
   if (blockSeconds < CHECK_SECONDS) {
     return { tracker, alert: undefined };
@@ -72,9 +75,10 @@ export function checkForAlert(tracker: AlertTracker, tally: ExposureTally): Aler
 
   const blockDb = averageDb(tally.energySum - tracker.blockStart.energySum, blockSeconds);
   const isDoseRising = tally.doseFraction > tracker.blockStart.doseFraction;
+  const totalDose = earlierDosePercent / 100 + tally.doseFraction;
 
   let alert: ExposureAlert | undefined;
-  if (tally.doseFraction >= FULL_DOSE && isDoseRising && mayGive(tracker, 'break', tally.totalSeconds)) {
+  if (totalDose >= FULL_DOSE && isDoseRising && mayGive(tracker, 'break', tally.totalSeconds)) {
     alert = 'break';
   } else if (blockDb >= EARPLUGS_DB && mayGive(tracker, 'earplugs', tally.totalSeconds)) {
     alert = 'earplugs';

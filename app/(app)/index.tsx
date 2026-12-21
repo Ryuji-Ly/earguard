@@ -1,9 +1,11 @@
+import { useEffect } from 'react';
 import { useMeterStore } from '@/state/useMeterStore';
 import { MIN_SESSION_SECONDS, useSessionsStore } from '@/state/useSessionsStore';
 import { Badge } from '@/components/primitives/Badge';
 import { Screen } from '@/components/primitives/Screen';
 import { Stack } from '@/components/primitives/Stack';
 import { ScreenHeader } from '@/components/ScreenHeader';
+import { DailyDoseCard } from '@/components/meter/DailyDoseCard';
 import { ExposureAlertCard } from '@/components/meter/ExposureAlertCard';
 import { DemoReadingPicker } from '@/components/meter/DemoReadingPicker';
 import { LiveMeterControl } from '@/components/meter/LiveMeterControl';
@@ -27,10 +29,16 @@ export default function MeterScreen() {
     dismissAlert,
     openMicrophoneSettings,
   } = useMeterStore();
-  const { lastSession, saveStatus, saveError, retrySave } = useSessionsStore();
+  const { lastSession, saveStatus, uploadError, uploadPending, sessions, pendingSessions, status, loadSessions } =
+    useSessionsStore();
   const isLive = mode === 'live';
   const selected = demoReadings.find((reading) => reading.id === selectedDemoId);
   const db = isLive ? liveDb : selected?.db;
+
+  // The daily dose card needs the earlier sessions: loaded once and cached, as on the History tab.
+  useEffect(() => {
+    void loadSessions();
+  }, [loadSessions]);
 
   return (
     <Screen padding="lg" testID="meter-screen">
@@ -49,9 +57,9 @@ export default function MeterScreen() {
           <SessionSummaryCard
             session={lastSession}
             saveStatus={saveStatus}
-            saveError={saveError}
+            uploadError={uploadError}
             minSeconds={MIN_SESSION_SECONDS}
-            onRetry={retrySave}
+            onUploadNow={uploadPending}
           />
         )}
         {db !== undefined ? (
@@ -68,6 +76,11 @@ export default function MeterScreen() {
           onStart={startLive}
           onStop={stopLive}
           onOpenSettings={openMicrophoneSettings}
+        />
+        <DailyDoseCard
+          sessions={[...sessions, ...pendingSessions]}
+          liveDosePercent={(tally?.doseFraction ?? 0) * 100}
+          historyUnavailable={status === 'error'}
         />
         {!isLive && (
           <DemoReadingPicker readings={demoReadings} selectedId={selectedDemoId} onSelect={selectDemo} />

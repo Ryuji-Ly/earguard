@@ -13,9 +13,10 @@ import type { NewMeasurementSession } from '@/types/MeasurementSession';
 interface SessionSummaryCardProps {
   session: NewMeasurementSession;
   saveStatus: SaveStatus;
-  saveError?: string;
+  // Why the upload failed, shown while the session waits on the phone.
+  uploadError?: string;
   minSeconds: number;
-  onRetry: () => void;
+  onUploadNow: () => void;
 }
 
 interface StatusContent {
@@ -29,12 +30,13 @@ interface StatusContent {
 const statusContent: Record<SaveStatus, StatusContent> = {
   saving: { title: 'Saving session…', icon: undefined, tone: 'muted', color: colors.textMuted },
   saved: { title: 'Session saved', icon: 'checkmark-circle', tone: 'safe', color: colors.safe },
-  error: { title: 'Not saved', icon: 'cloud-offline', tone: 'caution', color: colors.caution },
+  waiting: { title: 'Saved on this phone', icon: 'cloud-offline', tone: 'caution', color: colors.caution },
   tooShort: { title: 'Too short to save', icon: 'information-circle', tone: 'muted', color: colors.textMuted },
 };
 
 // Shown on the Meter tab after you stop measuring: what the session added up to.
-export function SessionSummaryCard({ session, saveStatus, saveError, minSeconds, onRetry }: SessionSummaryCardProps) {
+// Without a connection the session waits on the phone and uploads later (offline-sessions Story_001).
+export function SessionSummaryCard({ session, saveStatus, uploadError, minSeconds, onUploadNow }: SessionSummaryCardProps) {
   const content = statusContent[saveStatus];
 
   return (
@@ -48,10 +50,13 @@ export function SessionSummaryCard({ session, saveStatus, saveError, minSeconds,
         {saveStatus === 'tooShort' && (
           <Text variant="subtitle">Sessions shorter than {minSeconds} seconds aren't kept.</Text>
         )}
-        {saveStatus === 'error' && (
+        {saveStatus === 'waiting' && (
           <Stack gap="sm">
-            {saveError !== undefined && <Text testID="session-summary-error">{saveError}</Text>}
-            <StyledButton label="Try again" onPress={onRetry} variant="secondary" testID="session-retry-button" />
+            <Text testID="session-summary-waiting">
+              It's not lost: it uploads by itself next time you open the app or the History tab with a connection.
+            </Text>
+            {uploadError !== undefined && <Text variant="subtitle" testID="session-summary-error">{uploadError}</Text>}
+            <StyledButton label="Upload now" onPress={onUploadNow} variant="secondary" testID="session-upload-button" />
           </Stack>
         )}
       </Stack>

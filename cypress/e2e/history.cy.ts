@@ -25,13 +25,13 @@ const sampleRows = [
   },
 ];
 
+// The Meter tab already loads the history after login (daily-dose), so each test sets up its answer
+// first and only then logs in.
 describe('History', () => {
-  beforeEach(() => {
-    cy.loginAsDemo();
-  });
 
   it('lists past sessions, newest first', () => {
     cy.intercept('GET', sessionsUrl, { body: sampleRows }).as('getSessions');
+    cy.loginAsDemo();
     cy.get('[data-testid="tab-history"]').click();
     cy.wait('@getSessions');
 
@@ -42,6 +42,7 @@ describe('History', () => {
 
   it('shows an empty state for a new user', () => {
     cy.intercept('GET', sessionsUrl, { body: [] });
+    cy.loginAsDemo();
     cy.get('[data-testid="tab-history"]').click();
 
     cy.get('[data-testid="sessions-empty"]').should('be.visible');
@@ -51,6 +52,7 @@ describe('History', () => {
 
   it('shows an error with a retry when loading fails', () => {
     cy.intercept('GET', sessionsUrl, { forceNetworkError: true });
+    cy.loginAsDemo();
     cy.get('[data-testid="tab-history"]').click();
 
     // supabase-js retries failed reads 3 times (after 1, 2 and 4 s) before reporting an error.
@@ -62,6 +64,7 @@ describe('History', () => {
   it('deletes a session only after confirming', () => {
     cy.intercept('GET', sessionsUrl, { body: sampleRows });
     cy.intercept('DELETE', sessionsUrl, { statusCode: 204 }).as('deleteSession');
+    cy.loginAsDemo();
     cy.get('[data-testid="tab-history"]').click();
 
     cy.get('[data-testid="session-session-a-delete"]').click();

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
+import { Badge } from '@/components/primitives/Badge';
 import { Card } from '@/components/primitives/Card';
 import { Icon } from '@/components/primitives/Icon';
 import { Row } from '@/components/primitives/Row';
@@ -13,12 +14,14 @@ import type { MeasurementSession } from '@/types/MeasurementSession';
 
 interface SessionCardProps {
   session: MeasurementSession;
+  // Still on the phone, not uploaded yet (offline-sessions Story_002).
+  waiting: boolean;
   isDeleting: boolean;
   onDelete: () => void;
 }
 
 // One past session in the history. Deleting asks for confirmation inside the card first.
-export function SessionCard({ session, isDeleting, onDelete }: SessionCardProps) {
+export function SessionCard({ session, waiting, isDeleting, onDelete }: SessionCardProps) {
   // Purely local UI (is the confirmation open?), so useState instead of the store.
   const [confirming, setConfirming] = useState(false);
   const testID = `session-${session.id}`;
@@ -40,6 +43,7 @@ export function SessionCard({ session, isDeleting, onDelete }: SessionCardProps)
             </Pressable>
           )}
         </Row>
+        {waiting && <Badge label="Waiting to upload" variant="warning" testID={`${testID}-waiting`} />}
         <SessionStats session={session} />
         {confirming && (
           <Stack gap="sm" testID={`${testID}-confirm`}>
