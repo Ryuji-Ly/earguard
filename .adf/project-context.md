@@ -13,9 +13,8 @@ Last updated: 2026-12-20
 | Date | Deliverable | Status |
 |---|---|---|
 | 10.11.26 | PWA: GitHub repo link | Done, live on Vercel (`pwa` branch) |
-| 31.12.26 | Native app: GitHub URL + Android `.apk` | In progress |
-| 09.01.27 | Final pitch + video | |
-| Jan 2027 | Theoretical exam | |
+| 31.12.26 | Native app: GitHub URL + Android `.apk` | Built; `.apk` in GitHub Release `v1.0.0`; link to submit: the `native` branch |
+| 06.01.27 | Theoretical exam | |
 
 The course asks for iOS and Android; the lecturer confirmed one platform is enough. **Android only**, delivered as an installable `.apk`.
 
